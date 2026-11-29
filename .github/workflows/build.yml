@@ -122,6 +122,14 @@ jobs:
           want CONFIG_PACKAGE_kmod-usb-net-rtl8152=y
           want CONFIG_PACKAGE_kmod-usb-net-asix-ax88179=y
           want CONFIG_PACKAGE_kmod-usb-net-aqc111=y
+          want CONFIG_PACKAGE_kmod-usb-storage=y
+          want CONFIG_PACKAGE_kmod-usb-storage-uas=y
+          want CONFIG_PACKAGE_kmod-fs-ext4=y
+          want CONFIG_PACKAGE_kmod-fs-exfat=y
+          want CONFIG_PACKAGE_kmod-fs-ntfs3=y
+          want CONFIG_PACKAGE_kmod-fs-vfat=y
+          want CONFIG_PACKAGE_block-mount=y
+          want CONFIG_PACKAGE_luci-app-mount=y
           want CONFIG_PACKAGE_luci-app-openclash=m
           want CONFIG_PACKAGE_dnsmasq-full=y
           if [ "${{ matrix.variant }}" = "full" ]; then
