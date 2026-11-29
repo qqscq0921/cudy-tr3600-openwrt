@@ -65,12 +65,13 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-openwrt-25.12-${{ matrix.variant }}-ccache-
 
-      - name: Add third-party proxy LuCI packages
+      - name: Add third-party LuCI packages
         run: |
           echo "src-git nikki https://github.com/nikkinikki-org/OpenWrt-nikki.git;main" >> openwrt/feeds.conf.default
           git clone --depth 1 --filter=blob:none --sparse https://github.com/vernesong/OpenClash.git openclash
           git -C openclash sparse-checkout set luci-app-openclash
           cp -a openclash/luci-app-openclash openwrt/package/luci-app-openclash
+          git clone --depth 1 https://github.com/jerrykuku/luci-theme-argon.git openwrt/package/luci-theme-argon
 
       - name: Apply auditable Cudy TR3600 v1 patches & overlay
         run: |
@@ -87,9 +88,10 @@ jobs:
         run: |
           cp ../config/${{ matrix.config }} .config
           make defconfig
-          ARCH=$(sed -n 's/^CONFIG_ARCH_PACKAGES="\(.*\)"$/\1/p' .config)
+          ARCH=$(sed -n 's/^CONFIG_TARGET_ARCH_PACKAGES="\(.*\)"$/\1/p' .config)
+          test -n "$ARCH"
           REPO_NAME="${GITHUB_REPOSITORY#*/}"
-          REPO_BASE="https://${GITHUB_REPOSITORY_OWNER}.github.io/${REPO_NAME}          /apk/${FEED_ID}/${{ matrix.variant }}"
+          REPO_BASE="https://${GITHUB_REPOSITORY_OWNER}.github.io/${REPO_NAME}/apk/${FEED_ID}/${{ matrix.variant }}"
           mkdir -p files/etc/apk/repositories.d
           {
             echo "${REPO_BASE}/targets/mediatek/filogic/packages/packages.adb"
@@ -113,6 +115,13 @@ jobs:
           want CONFIG_TARGET_mediatek_filogic_DEVICE_cudy_tr3600-v1=y
           want CONFIG_CCACHE=y
           want CONFIG_USE_APK=y
+          want CONFIG_PACKAGE_luci-i18n-base-zh-cn=y
+          want CONFIG_PACKAGE_luci-i18n-firewall-zh-cn=y
+          want CONFIG_PACKAGE_luci-i18n-package-manager-zh-cn=y
+          want CONFIG_PACKAGE_luci-i18n-ttyd-zh-cn=y
+          want CONFIG_PACKAGE_luci-theme-argon=y
+          want CONFIG_PACKAGE_luci-i18n-argon-config-zh-cn=y
+          want CONFIG_PACKAGE_luci-lua-runtime=y
           want CONFIG_PACKAGE_luci-app-tr3600-fan=y
           want CONFIG_PACKAGE_kmod-usb-net-rtl8152=y
           want CONFIG_PACKAGE_kmod-usb-net-asix-ax88179=y
@@ -122,9 +131,11 @@ jobs:
           if [ "${{ matrix.variant }}" = "full" ]; then
             want CONFIG_PACKAGE_nikki=y
             want CONFIG_PACKAGE_luci-app-nikki=y
+            want CONFIG_PACKAGE_luci-i18n-nikki-zh-cn=y
             want CONFIG_PACKAGE_mihomo-meta=y
             want CONFIG_PACKAGE_tailscale=y
             want CONFIG_PACKAGE_luci-app-tailscale-community=y
+            want CONFIG_PACKAGE_luci-i18n-tailscale-community-zh-cn=y
           else
             unwanted CONFIG_PACKAGE_nikki=y
             unwanted CONFIG_PACKAGE_mihomo-meta=y

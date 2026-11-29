@@ -1,9 +1,10 @@
 #!/bin/sh
 # First-boot defaults for Cudy TR3600 v1 OpenWrt 25.12
 
-# Chinese UI + standard bootstrap theme
+# Chinese UI + Argon theme
 uci -q set luci.main.lang='zh_cn'
-uci -q set luci.main.theme='bootstrap'
+uci -q set luci.main.theme='Argon'
+uci -q set luci.main.mediaurlbase='/luci-static/argon'
 uci -q commit luci
 
 # Timezone Asia/Shanghai
