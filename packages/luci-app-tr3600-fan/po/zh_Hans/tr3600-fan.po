@@ -19,6 +19,21 @@ msgstr "CPU 温度"
 msgid "Thermal policy"
 msgstr "温控策略"
 
+msgid "Mode"
+msgstr "模式"
+
+msgid "Apply"
+msgstr "应用"
+
+msgid "Unavailable"
+msgstr "不可用"
+
+msgid "User-space"
+msgstr "用户空间"
+
+msgid "Fan control command failed"
+msgstr "风扇控制命令执行失败"
+
 msgid "Fan setting applied."
 msgstr "风扇设置已应用。"
 

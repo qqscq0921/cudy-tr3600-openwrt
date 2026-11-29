@@ -115,12 +115,8 @@ jobs:
           want CONFIG_TARGET_mediatek_filogic_DEVICE_cudy_tr3600-v1=y
           want CONFIG_CCACHE=y
           want CONFIG_USE_APK=y
-          want CONFIG_PACKAGE_luci-i18n-base-zh-cn=y
-          want CONFIG_PACKAGE_luci-i18n-firewall-zh-cn=y
-          want CONFIG_PACKAGE_luci-i18n-package-manager-zh-cn=y
-          want CONFIG_PACKAGE_luci-i18n-ttyd-zh-cn=y
+          want CONFIG_LUCI_LANG_zh_Hans=y
           want CONFIG_PACKAGE_luci-theme-argon=y
-          want CONFIG_PACKAGE_luci-i18n-argon-config-zh-cn=y
           want CONFIG_PACKAGE_luci-lua-runtime=y
           want CONFIG_PACKAGE_luci-app-tr3600-fan=y
           want CONFIG_PACKAGE_kmod-usb-net-rtl8152=y
@@ -131,11 +127,9 @@ jobs:
           if [ "${{ matrix.variant }}" = "full" ]; then
             want CONFIG_PACKAGE_nikki=y
             want CONFIG_PACKAGE_luci-app-nikki=y
-            want CONFIG_PACKAGE_luci-i18n-nikki-zh-cn=y
             want CONFIG_PACKAGE_mihomo-meta=y
             want CONFIG_PACKAGE_tailscale=y
             want CONFIG_PACKAGE_luci-app-tailscale-community=y
-            want CONFIG_PACKAGE_luci-i18n-tailscale-community-zh-cn=y
           else
             unwanted CONFIG_PACKAGE_nikki=y
             unwanted CONFIG_PACKAGE_mihomo-meta=y

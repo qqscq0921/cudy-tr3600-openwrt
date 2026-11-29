@@ -29,6 +29,10 @@ function temperatureText(value) {
 	return temp > 0 ? temp.toFixed(1) + ' °C' : _('Unavailable');
 }
 
+function policyText(value) {
+	return value === 'user_space' ? _('User-space') : (value || _('Unavailable'));
+}
+
 return view.extend({
 	load: function() {
 		return exec([ 'get' ]).then(parseStatus);
@@ -98,7 +102,7 @@ return view.extend({
 			}
 			updateControls();
 			temperature.textContent = temperatureText(status.temp);
-			policy.textContent = status.policy || _('Unavailable');
+			policy.textContent = policyText(status.policy);
 			availability.textContent = available ?
 				_('Manual mode uses the kernel user-space thermal policy. At 100 °C the fan is forced to full speed; at 110 °C automatic thermal control is restored.') :
 				_('The PWM fan cooling device was not detected.');
