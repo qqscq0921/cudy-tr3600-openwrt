@@ -129,7 +129,6 @@ jobs:
           want CONFIG_PACKAGE_kmod-fs-ntfs3=y
           want CONFIG_PACKAGE_kmod-fs-vfat=y
           want CONFIG_PACKAGE_block-mount=y
-          want CONFIG_PACKAGE_luci-app-mount=y
           want CONFIG_PACKAGE_luci-app-openclash=m
           want CONFIG_PACKAGE_dnsmasq-full=y
           if [ "${{ matrix.variant }}" = "full" ]; then
