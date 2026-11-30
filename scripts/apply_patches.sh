@@ -98,21 +98,41 @@ assert "0x7993" in p.read_text()
 print("  -> wifi_devices.json patched OK")
 PY
 
-echo "[5/8] Installing vendored TR3600 fan control LuCI package..."
+echo "[5/9] Fixing LuCI Wi-Fi TX power list for multi-band radios..."
+python3 - <<'PY'
+from pathlib import Path
+
+p = Path("modules/luci-mod-network/htdocs/luci-static/resources/view/network/wireless.js")
+text = p.read_text()
+old = """\tload: function(section_id) {
+\t\treturn this.callTxPowerList(section_id).then(L.bind(function(pwrlist) {
+"""
+new = """\tload: function(section_id) {
+\t\tconst device = this.wifiNetwork ? (this.wifiNetwork.getIfname() || section_id) : section_id;
+\t\treturn this.callTxPowerList(device).then(L.bind(function(pwrlist) {
+"""
+
+assert old in text, "LuCI TX power list anchor not found"
+p.write_text(text.replace(old, new, 1))
+assert new in p.read_text(), "LuCI TX power list patch did not apply"
+print("  -> wireless.js patched to query the active AP interface")
+PY
+
+echo "[6/9] Installing vendored TR3600 fan control LuCI package..."
 mkdir -p package/luci-app-tr3600-fan
 cp -a "$REPO_ROOT/packages/luci-app-tr3600-fan/." package/luci-app-tr3600-fan/
 chmod +x package/luci-app-tr3600-fan/root/etc/init.d/tr3600-fan
 chmod +x package/luci-app-tr3600-fan/root/usr/sbin/tr3600-fan
 
-echo "[6/8] Installing audited mt76 stability patches..."
+echo "[7/9] Installing audited mt76 stability patches..."
 mkdir -p package/kernel/mt76/patches
 cp -v "$REPO_ROOT/patches/mt76/"*.patch package/kernel/mt76/patches/
 
-echo "[7/8] Setting default LAN IP to 192.168.10.1..."
+echo "[8/9] Setting default LAN IP to 192.168.10.1..."
 sed -i 's/192\.168\.1\.1/192.168.10.1/g' package/base-files/files/bin/config_generate
 grep -q '192.168.10.1' package/base-files/files/bin/config_generate
 
-echo "[8/8] Copying rootfs overlay files/..."
+echo "[9/9] Copying rootfs overlay files/..."
 mkdir -p files
 cp -a "$REPO_ROOT/files/." files/
 chmod +x files/etc/uci-defaults/*
