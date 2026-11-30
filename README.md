@@ -74,8 +74,8 @@ apk add luci-app-nikki      # 示例
 | 类别 | 软件包 |
 |------|--------|
 | 代理 / VPN | Nikki、OpenClash、Tailscale、WireGuard（`luci-proto-wireguard`） |
-| 网络优化 | SQM（`cake` + `ifb`）、mwan3、UPnP、DDNS、Watchcat |
-| 文件共享 | Samba4 |
+| 网络优化 | SQM（`cake` + `ifb`）、mwan3、UPnP、DDNS（`luci-app-ddns` / `luci-app-ddns-go`）、Watchcat |
+| 文件共享 / 磁盘 | Samba4、DiskMan（`luci-app-diskman`，磁盘分区、格式化与 SMART） |
 | 移动网络 | USB 串口 / `option`、QMI、MBIM（`uqmi`、`umbim`、`luci-proto-qmi/mbim`） |
 | 监控 / 工具 | `luci-app-statistics`、`nlbwmon`、`nft-qos`、Wake-on-LAN |
 
@@ -107,7 +107,7 @@ apk add luci-app-nikki      # 示例
 
 推送到 `main` 或手动触发 `workflow_dispatch` 即可构建，流程（`.github/workflows/build.yml`）：
 
-1. 克隆 `openwrt-25.12`，并引入 Nikki feed、OpenClash 与 `luci-theme-argon`。
+1. 克隆 `openwrt-25.12`，并引入 Nikki feed、OpenClash、`luci-theme-argon`、`ddns-go` 与 DiskMan。
 2. 运行 `scripts/apply_patches.sh`：安装 DTS、注册设备、应用 `mt76` 补丁、安装风扇包、设置默认 LAN IP、复制 `files/` 覆盖文件。
 3. 使用 `config/tr3600.config`（标准版）或 `config/tr3600-full.config`（完整版）生成 `.config`，并校验关键选项，缺失即失败。
 4. 编译固件，生成 `SHA256SUMS`，并发布 GitHub Release（标签形如 `tr3600-25.12-YYYYMMDD-HHMM`）。
@@ -133,4 +133,4 @@ bash scripts/apply_patches.sh /path/to/openwrt
 
 ## 第三方组件
 
-构建时引入：[Nikki](https://github.com/nikkinikki-org/OpenWrt-nikki)、[OpenClash](https://github.com/vernesong/OpenClash)（仅 `luci-app-openclash`）、[luci-theme-argon](https://github.com/jerrykuku/luci-theme-argon)。其余均来自官方 OpenWrt 源码与 feeds。
+构建时引入：[Nikki](https://github.com/nikkinikki-org/OpenWrt-nikki)、[OpenClash](https://github.com/vernesong/OpenClash)（仅 `luci-app-openclash`）、[luci-theme-argon](https://github.com/jerrykuku/luci-theme-argon)、[luci-app-ddns-go](https://github.com/sirpdboy/luci-app-ddns-go)（含 `ddns-go`）、[luci-app-diskman](https://github.com/lisaac/luci-app-diskman)。其余均来自官方 OpenWrt 源码与 feeds。

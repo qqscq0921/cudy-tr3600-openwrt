@@ -72,6 +72,12 @@ jobs:
           git -C openclash sparse-checkout set luci-app-openclash
           cp -a openclash/luci-app-openclash openwrt/package/luci-app-openclash
           git clone --depth 1 https://github.com/jerrykuku/luci-theme-argon.git openwrt/package/luci-theme-argon
+          git clone --depth 1 https://github.com/sirpdboy/luci-app-ddns-go.git ddns-go-src
+          cp -a ddns-go-src/ddns-go openwrt/package/ddns-go
+          cp -a ddns-go-src/luci-app-ddns-go openwrt/package/luci-app-ddns-go
+          git clone --depth 1 --filter=blob:none --sparse https://github.com/lisaac/luci-app-diskman.git diskman-src
+          git -C diskman-src sparse-checkout set applications/luci-app-diskman
+          cp -a diskman-src/applications/luci-app-diskman openwrt/package/luci-app-diskman
 
       - name: Apply auditable Cudy TR3600 v1 patches & overlay
         run: |
@@ -131,6 +137,9 @@ jobs:
           want CONFIG_PACKAGE_kmod-fs-vfat=y
           want CONFIG_PACKAGE_block-mount=y
           want CONFIG_PACKAGE_luci-app-openclash=m
+          want CONFIG_PACKAGE_ddns-go=m
+          want CONFIG_PACKAGE_luci-app-ddns-go=m
+          want CONFIG_PACKAGE_luci-app-diskman=m
           want CONFIG_PACKAGE_dnsmasq-full=y
           if [ "${{ matrix.variant }}" = "full" ]; then
             want CONFIG_PACKAGE_nikki=y
