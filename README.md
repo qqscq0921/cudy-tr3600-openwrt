@@ -1,43 +1,136 @@
-# Cudy TR3600 v1：可审计的 OpenWrt 25.12 构建
+# Cudy TR3600 v1 · OpenWrt 25.12 自编译固件
 
-面向 **Cudy TR3600 v1**（`MT7987B + MT7990 Wi-Fi 7`）的纯净自编译 OpenWrt `25.12` 固件。该固件通过 GitHub Actions 直接基于官方 `openwrt/openwrt` 编译，仅包含少量可审计的补丁。
+面向 **Cudy TR3600 v1**（`MT7987B` + `MT7990` Wi-Fi 7，512 MiB DDR4，2.5G WAN）的 OpenWrt `25.12` 固件。
 
-## 已包含的硬件修复
+固件由 GitHub Actions 直接基于官方 `openwrt/openwrt`（`openwrt-25.12` 分支）编译，仅叠加少量**可审计**的补丁与覆盖文件，不使用第三方魔改源码树。
 
-1. **开发板支持（`PR #24596` + `PR #25860`）**：
-   - 512 MiB DDR4 内存、MT7987 内置 2.5G PHY 驱动、`fan_3p3v` GPIO6 稳压器，以及 PWM 通道 0 风扇控制。
-   - 正确的红色（`GPIO46`）/ 白色（`GPIO48`）状态 LED 和 MAC 地址布局。
-   - `SUPPORTED_DEVICES += R126`（兼容 Cudy 官方过渡固件）。
-   - `MT7990E` 的 `wifi_devices.json` 条目及 `uboot-envtools`。
-2. **2.5G WAN 端口 EEE 修复（`PR #25996`）**：
-   - 为 `phy1`（RTL8221B）标记 `eee-broken-100tx` / `eee-broken-1000t`，消除 Linux 6.12 中 1G WAN 链路约 41% 的丢包。
-3. **Wi-Fi 7（`mt76` / `mt7996`）稳定性补丁**：
-   - `901-mt7996-sta-rec-before-vow.patch`：修复执行 `wifi down; wifi up` 后客户端无法重新关联、必须重启的问题。
-   - `902-mt7996-guard-pcie-recovery.patch` + `pci=noaer`：防止在 L1 SER 恢复前 PCIe 链路断开时发生内核崩溃。
-4. **散热和网络默认设置**：
-   - 静音待机风扇曲线（`68 / 78 / 88 °C`，PWM `50% / 78% / 100%`，`5 °C` 回差）。
-   - 默认 LAN IP 为 `192.168.10.1`，LuCI 使用中文界面，启用 `fq + BBR`；默认关闭硬件/软件流量分载，使 `nftables` 和透明代理能够检查 100% 的数据包。
-5. **完整版预装代理图形界面**：
-   - **Nikki**（`mihomo-meta` + `luci-app-nikki` + 中文界面 + Metacubexd/Yacd 面板）。
-6. **风扇控制页面**：
-   - **智能风扇**（`luci-app-tr3600-fan`，支持自动温控和手动档位控制）。
-7. **完整版预装 Tailscale**：
-   - 包含 `tailscale` 服务及 `luci-app-tailscale-community` LuCI 管理页面。
-8. **USB 有线网卡支持**：
-   - 包含 Realtek RTL8152/8153/8156、ASIX AX88172 与 AX88179/178A、AQC111、Microchip LAN78xx、SMSC LAN75xx/95xx，以及 CDC Ethernet/NCM 和 RNDIS 驱动。
-9. **USB 存储支持**：
-   - 两种镜像均内置 USB Mass Storage 和 UAS 驱动，以及 ext4、exFAT、NTFS、FAT/VFAT 文件系统支持。
-   - 包含 `block-mount`，可按分区 UUID 配置自动挂载目录。
+## 特性
+
+- **完整硬件支持**：设备树、2.5G PHY、风扇、LED、MAC 布局、`MT7990E` Wi-Fi 7。
+- **稳定性修复**：2.5G WAN EEE 丢包修复、`mt7996` 重连与 PCIe 恢复崩溃修复。
+- **开箱即用**：中文 LuCI + Argon 主题、HTTPS、`ttyd` 终端、智能风扇控制、`BBR + fq`。
+- **USB 扩展**：USB 有线网卡、USB 存储（含 `block-mount`）开箱可用。
+- **按需扩展**：每次构建同步发布匹配的 `.apk` 软件源，`apk add` 即可安装 Nikki、OpenClash、WireGuard、Samba 等。
+- **两种镜像**：`standard`（精简）与 `full`（内置 Nikki + Tailscale）。
 
 ## 镜像版本
 
-- **标准版（`standard`）**：包含 TR3600 硬件支持、中文 LuCI、HTTPS、`ttyd` 终端、风扇控制、USB 有线网卡与 USB 存储驱动、ext4/exFAT/NTFS/FAT/VFAT 文件系统和 `block-mount`，以及 `curl`、`htop`、`tcpdump`、`ethtool`、`lm-sensors` 等诊断工具；不包含 Nikki、代理内核组件和 Tailscale。
-- **完整版（`full`）**：包含标准版全部内容，额外加入 Nikki、`mihomo-meta`、透明代理所需内核组件、Tailscale 及其 LuCI 管理页面。
+| 项目 | 标准版 `standard` | 完整版 `full` |
+|------|:----------------:|:------------:|
+| TR3600 硬件支持、LuCI（中文 / Argon）、HTTPS、`ttyd` | ✅ | ✅ |
+| 智能风扇（`luci-app-tr3600-fan`） | ✅ | ✅ |
+| USB 有线网卡驱动 | ✅ | ✅ |
+| USB 存储 + ext4 / exFAT / NTFS / FAT 文件系统 + `block-mount` | ✅ | ✅ |
+| `curl`、`htop`、`tcpdump`、`ethtool`、`lm-sensors`、`nano`、`sftp-server` | ✅ | ✅ |
+| `dnsmasq-full` | ✅ | ✅ |
+| Nikki（`mihomo-meta` + `luci-app-nikki`）及透明代理内核组件（`tun`、`nft-tproxy`、`nft-socket`、`inet-diag`、`ip-full`） | ❌（可选安装） | ✅ |
+| Tailscale + `luci-app-tailscale-community` | ❌（可选安装） | ✅ |
 
-标准版和完整版都会同时构建各自匹配的可选扩展 `.apk` 软件源（OpenWrt 25.12 使用 APK 包管理器），但不会将这些可选扩展打入标准版镜像。该源包含 Nikki、OpenClash、Tailscale、WireGuard、SQM、Samba、USB 蜂窝网络、客户端流量统计和限速、Wake-on-LAN、DDNS、Watchcat、UPnP 和 mwan3 等常用扩展。固件内已在 `/etc/apk/repositories.d/tr3600-extensionfeeds.list` 中按本次 OpenWrt 提交和镜像版本配置专属源；运行 `apk update` 后即可用 `apk add <包名>` 按需安装。软件源保存在 `gh-pages` 分支并保留最近 5 次构建，超过后最旧的固件将无法再从源中安装扩展，届时请升级到新版固件。Nikki 和 OpenClash 均管理透明代理、DNS 与防火墙规则，应二选一安装和启用。
+> 固件文件名以 `-standard.bin` / `-full.bin` 结尾，请根据需要选择。
 
 ## 刷写步骤
 
-1. 从 Cudy 下载中心下载官方过渡固件（`Develop_files_for_TR3600.zip`），并在原厂管理界面（`192.168.10.1`）中刷入。
-2. 重启后，访问 `http://192.168.1.1`，依次打开“系统”→“备份 / 刷写固件”，从 Releases 上传所需版本的 `*-cudy_tr3600-v1-squashfs-sysupgrade-standard.bin` 或 `*-cudy_tr3600-v1-squashfs-sysupgrade-full.bin`（**取消勾选“保留配置”**）。
-3. 再次重启后，访问 `http://192.168.10.1`（用户名为 `root`，初始密码为空；请立即设置密码）。
+1. 从 Cudy 下载中心下载官方过渡固件（`Develop_files_for_TR3600.zip`），在原厂管理界面（`192.168.10.1`）刷入。
+2. 重启后访问 `http://192.168.1.1`，进入“系统”→“备份 / 刷写固件”，上传 [Releases](../../releases) 中对应的 `*-cudy_tr3600-v1-squashfs-sysupgrade-standard.bin` 或 `*-full.bin`，**取消勾选“保留配置”**。
+3. 再次重启后访问 `http://192.168.10.1`，用户名 `root`，初始密码为空，**请立即设置密码**。
+
+每个 Release 同时附带 `SHA256SUMS-<版本>.txt` 与 `.manifest` 软件清单，刷写前建议校验。
+
+## 默认设置
+
+首次启动由 `files/etc/uci-defaults/99-tr3600-defaults` 与 `files/etc/sysctl.d/99-tr3600-tuning.conf` 写入：
+
+| 项目 | 默认值 |
+|------|--------|
+| LAN IP | `192.168.10.1` |
+| 界面语言 / 主题 | 简体中文 / Argon |
+| 时区 | `Asia/Shanghai`（`CST-8`） |
+| 拥塞控制 / 队列 | `BBR` + `fq` |
+| 缓冲区与连接跟踪 | `rmem_max` / `wmem_max` 16 MiB，`netdev_max_backlog` 2048，`nf_conntrack_max` 65536 |
+| 流量分载 | 软件 / 硬件 flow offloading **均关闭**，使 `nftables` 与透明代理检查 100% 的数据包 |
+| 风扇 | 自动温控（`auto`） |
+
+## 风扇控制
+
+`luci-app-tr3600-fan` 在“系统”菜单下提供风扇页面：
+
+- **自动模式**：使用设备树中的静音待机曲线 `68 / 78 / 88 °C` → PWM `50% / 78% / 100%`，`5 °C` 回差。
+- **手动模式**：固定档位（0–3）；SoC 温度过高时守护进程会强制提升风扇档位作为保护。
+- 守护进程 `tr3600-fan` 由 `procd` 管理（崩溃自动重启），配置文件为 `/etc/config/tr3600-fan`，也可用 `tr3600-fan get` / `set auto` / `set manual <档位>` 命令行操作。
+
+## 安装扩展（APK 软件源）
+
+OpenWrt 25.12 使用 `apk` 包管理器。两种镜像构建时都会生成与固件**严格匹配**的扩展软件源，但标准版不会把这些扩展打入镜像。
+
+固件内已通过 `/etc/apk/repositories.d/tr3600-extensionfeeds.list` 指向本次构建专属的源（按 OpenWrt 提交与镜像版本区分）：
+
+```sh
+apk update
+apk add luci-app-nikki      # 示例
+```
+
+可用扩展：
+
+| 类别 | 软件包 |
+|------|--------|
+| 代理 / VPN | Nikki、OpenClash、Tailscale、WireGuard（`luci-proto-wireguard`） |
+| 网络优化 | SQM（`cake` + `ifb`）、mwan3、UPnP、DDNS、Watchcat |
+| 文件共享 | Samba4 |
+| 移动网络 | USB 串口 / `option`、QMI、MBIM（`uqmi`、`umbim`、`luci-proto-qmi/mbim`） |
+| 监控 / 工具 | `luci-app-statistics`、`nlbwmon`、`nft-qos`、Wake-on-LAN |
+
+注意事项：
+
+- 软件源托管在 `gh-pages` 分支，**仅保留最近 5 次构建**。较旧固件的专属源被清理后将无法再安装扩展，请升级到新版固件。
+- Nikki 与 OpenClash 都会接管透明代理、DNS 与防火墙规则，**请二选一**安装和启用。
+- OpenClash 依赖 `dnsmasq-full`，因此固件默认已用其替换 `dnsmasq`。
+
+## 硬件修复详情
+
+1. **开发板支持（`PR #24596` + `PR #25860`）**
+   - 512 MiB DDR4、MT7987 内置 2.5G PHY 驱动、`fan_3p3v`（GPIO6）稳压器、PWM 通道 0 风扇控制。
+   - 红色（`GPIO46`）/ 白色（`GPIO48`）状态 LED 与 MAC 地址布局。
+   - `SUPPORTED_DEVICES += R126`，兼容 Cudy 官方过渡固件。
+   - `wifi_devices.json` 中加入 `MT7990E`，并提供 `uboot-envtools` 支持。
+2. **2.5G WAN 端口 EEE 修复（`PR #25996`）**
+   - 为 `phy1`（RTL8221B）标记 `eee-broken-100tx` / `eee-broken-1000t`，消除 Linux 6.12 下 1G WAN 链路约 41% 的丢包。
+3. **Wi-Fi 7（`mt76` / `mt7996`）稳定性补丁**
+   - `901-mt7996-sta-rec-before-vow.patch`：修复 `wifi down; wifi up` 后客户端无法重新关联、必须重启的问题。
+   - `902-mt7996-guard-pcie-recovery.patch` + `pci=noaer`：避免 L1 SER 恢复前 PCIe 链路断开导致内核崩溃。
+
+## 支持的 USB 设备
+
+- **有线网卡**：Realtek RTL8152/8153/8156、ASIX AX88172 与 AX88179/178A、Aquantia AQC111、Microchip LAN78xx、SMSC LAN75xx/95xx，以及 CDC Ethernet / NCM 与 RNDIS。
+- **存储**：USB Mass Storage + UAS；ext4、exFAT、NTFS（`ntfs3`）、FAT/VFAT；`block-mount` 可按分区 UUID 配置自动挂载。
+
+## 自行构建
+
+推送到 `main` 或手动触发 `workflow_dispatch` 即可构建，流程（`.github/workflows/build.yml`）：
+
+1. 克隆 `openwrt-25.12`，并引入 Nikki feed、OpenClash 与 `luci-theme-argon`。
+2. 运行 `scripts/apply_patches.sh`：安装 DTS、注册设备、应用 `mt76` 补丁、安装风扇包、设置默认 LAN IP、复制 `files/` 覆盖文件。
+3. 使用 `config/tr3600.config`（标准版）或 `config/tr3600-full.config`（完整版）生成 `.config`，并校验关键选项，缺失即失败。
+4. 编译固件，生成 `SHA256SUMS`，并发布 GitHub Release（标签形如 `tr3600-25.12-YYYYMMDD-HHMM`）。
+5. 将 `.apk` 软件源发布到 GitHub Pages（`gh-pages` 分支，保留最近 5 次）。
+
+本地验证补丁可在已克隆的 OpenWrt 目录上运行：
+
+```sh
+bash scripts/apply_patches.sh /path/to/openwrt
+```
+
+## 仓库结构
+
+| 路径 | 说明 |
+|------|------|
+| `.github/workflows/build.yml` | 构建、发布 Release 与 APK 软件源 |
+| `config/tr3600.config` / `config/tr3600-full.config` | 标准版 / 完整版 OpenWrt 配置 |
+| `dts/mt7987b-cudy-tr3600-v1.dts` | TR3600 v1 设备树 |
+| `patches/mt76/` | `mt7996` 稳定性补丁（`901`、`902`） |
+| `scripts/apply_patches.sh` | 补丁与覆盖文件应用脚本 |
+| `files/` | 固件覆盖文件（首次启动默认设置、`sysctl` 调优） |
+| `packages/luci-app-tr3600-fan/` | 智能风扇 LuCI 应用与守护进程 |
+
+## 第三方组件
+
+构建时引入：[Nikki](https://github.com/nikkinikki-org/OpenWrt-nikki)、[OpenClash](https://github.com/vernesong/OpenClash)（仅 `luci-app-openclash`）、[luci-theme-argon](https://github.com/jerrykuku/luci-theme-argon)。其余均来自官方 OpenWrt 源码与 feeds。
