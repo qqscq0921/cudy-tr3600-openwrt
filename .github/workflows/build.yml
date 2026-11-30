@@ -115,6 +115,7 @@ jobs:
           want CONFIG_TARGET_mediatek_filogic_DEVICE_cudy_tr3600-v1=y
           want CONFIG_CCACHE=y
           want CONFIG_USE_APK=y
+          unwanted CONFIG_FEED_nikki=y
           want CONFIG_LUCI_LANG_zh_Hans=y
           want CONFIG_PACKAGE_luci-theme-argon=y
           want CONFIG_PACKAGE_luci-lua-runtime=y
