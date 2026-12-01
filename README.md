@@ -2,7 +2,9 @@
 
 面向 **Cudy TR3600 v1**（`MT7987B` + `MT7990` Wi-Fi 7，512 MiB DDR4，2.5G WAN）的 OpenWrt `25.12` 固件。
 
-固件由 GitHub Actions 直接基于官方 `openwrt/openwrt`（`openwrt-25.12` 分支）编译，仅叠加少量**可审计**的补丁与覆盖文件，不使用第三方魔改源码树。
+由 GitHub Actions 直接基于官方 `openwrt/openwrt`（`openwrt-25.12` 分支）编译，仅叠加少量**可审计**的补丁与覆盖文件，不使用第三方魔改源码树。
+
+**目录**：[特性](#特性) · [镜像版本](#镜像版本) · [刷写步骤](#刷写步骤) · [默认设置](#默认设置) · [风扇控制](#风扇控制) · [安装扩展](#安装扩展apk-软件源) · [硬件修复](#硬件修复详情) · [USB 支持](#支持的-usb-设备) · [自行构建](#自行构建) · [仓库结构](#仓库结构) · [第三方组件](#第三方组件)
 
 ## 特性
 
@@ -15,18 +17,18 @@
 
 ## 镜像版本
 
+固件文件名以 `-standard.bin` / `-full.bin` 结尾，按需选择。
+
 | 项目 | 标准版 `standard` | 完整版 `full` |
 |------|:----------------:|:------------:|
 | TR3600 硬件支持、LuCI（中文 / Argon）、HTTPS、`ttyd` | ✅ | ✅ |
 | 风扇控制（`luci-app-tr3600-fan`） | ✅ | ✅ |
 | USB 有线网卡驱动 | ✅ | ✅ |
-| USB 存储 + ext4 / exFAT / NTFS / FAT 文件系统 + `block-mount` | ✅ | ✅ |
+| USB 存储 + ext4 / exFAT / NTFS / FAT + `block-mount` | ✅ | ✅ |
 | `curl`、`htop`、`tcpdump`、`ethtool`、`lm-sensors`、`nano`、`sftp-server` | ✅ | ✅ |
 | `dnsmasq-full` | ✅ | ✅ |
-| Nikki（`mihomo-meta` + `luci-app-nikki`）及透明代理内核组件（`tun`、`nft-tproxy`、`nft-socket`、`inet-diag`、`ip-full`） | ❌（可选安装） | ✅ |
-| Tailscale + `luci-app-tailscale-community` | ❌（可选安装） | ✅ |
-
-> 固件文件名以 `-standard.bin` / `-full.bin` 结尾，请根据需要选择。
+| Nikki（`mihomo-meta` + `luci-app-nikki`）及透明代理内核组件（`tun`、`nft-tproxy`、`nft-socket`、`inet-diag`、`ip-full`） | ❌ 可选安装 | ✅ |
+| Tailscale + `luci-app-tailscale-community` | ❌ 可选安装 | ✅ |
 
 ## 刷写步骤
 
@@ -34,7 +36,7 @@
 2. 重启后访问 `http://192.168.1.1`，进入“系统”→“备份 / 刷写固件”，上传 [Releases](../../releases) 中对应的 `*-cudy_tr3600-v1-squashfs-sysupgrade-standard.bin` 或 `*-full.bin`，**取消勾选“保留配置”**。
 3. 再次重启后访问 `http://192.168.10.1`，用户名 `root`，初始密码为空，**请立即设置密码**。
 
-每个 Release 同时附带 `SHA256SUMS-<版本>.txt` 与 `.manifest` 软件清单，刷写前建议校验。
+> 每个 Release 同时附带 `SHA256SUMS-<版本>.txt` 与 `.manifest` 软件清单，刷写前建议校验。
 
 ## 默认设置
 
@@ -52,15 +54,36 @@
 
 ## 风扇控制
 
-`luci-app-tr3600-fan` 在“系统”菜单下提供风扇页面（卡片式仪表盘：实时温度 / PWM / 档位、模式切换、档位按钮、曲线图，点击即时生效）：
+`luci-app-tr3600-fan` 在“系统 → 风扇控制”提供卡片式仪表盘：实时温度 / 转速 / PWM 与 RPM、模式切换、转速滑块、曲线图，点击即时生效。转速按 **5% 一档**（0–100%，共 21 档）。
 
-- 风扇转速按 **5% 一档**（0–100%，共 21 档）。
-- **自动模式**：使用设备树中的温控曲线（温度 → 转速）`45 → 45%`、`52 → 55%`、`58 → 65%`、`64 → 80%`、`70 → 90%`、`76 → 100%`，`3 °C` 回差。
-- **静音模式**：由守护进程按更保守的曲线控温，`62 → 40%`、`70 → 50%`、`78 → 65%`、`85 → 80%`、`90 → 90%`、`95 → 100%`，`4 °C` 回差；≥100 °C 强制全速，≥110 °C 自动恢复为自动模式。
-- **自定义模式**：在页面中设置 6 个曲线点的“温度（30–99 °C，严格递增）→ 转速（5%–100%，5% 步进，不得下降）”和回差（1–10 °C），曲线图实时预览，保存后由守护进程执行并持久化；命令行：`tr3600-fan set custom <回差> <温度:转速%> …`（共 6 个点）。
-- **手动模式**：固定转速（0–100%，5% 步进）；SoC 温度过高时守护进程会强制提升风扇转速作为保护。
-- 守护进程 `tr3600-fan` 由 `procd` 管理（崩溃自动重启），配置文件为 `/etc/config/tr3600-fan`，也可用 `tr3600-fan get` / `set auto` / `set quiet` / `set custom …` / `set manual <转速%>` 命令行操作。
-- 注意：自动模式的曲线写在设备树里，修改需重新构建固件；其余模式无需刷机。过低的占空比可能无法让风扇起转，请观察实际效果。
+### 模式
+
+| 模式 | 说明 | 执行方 |
+|------|------|--------|
+| 自动 | 温度 → 转速：`45 → 45%`、`52 → 55%`、`58 → 65%`、`64 → 80%`、`70 → 90%`、`76 → 100%`，回差 `3 °C` | 内核（设备树曲线） |
+| 静音 | `62 → 40%`、`70 → 50%`、`78 → 65%`、`85 → 80%`、`90 → 90%`、`95 → 100%`，回差 `4 °C` | 守护进程 |
+| 自定义 | 6 个曲线点：温度 30–99 °C（严格递增）→ 转速 5%–100%（5% 步进，不得下降），回差 1–10 °C；页面实时预览，保存后持久化 | 守护进程 |
+| 手动 | 固定转速，0–100%，5% 步进 | 守护进程 |
+
+**过热保护**（静音 / 自定义 / 手动）：SoC ≥100 °C 强制全速，≥110 °C 自动恢复为自动模式。
+
+### 命令行与配置
+
+- 守护进程 `tr3600-fan` 由 `procd` 管理（崩溃自动重启），配置文件为 `/etc/config/tr3600-fan`。
+- 命令：
+
+  ```sh
+  tr3600-fan get
+  tr3600-fan set auto
+  tr3600-fan set quiet
+  tr3600-fan set manual <转速%>
+  tr3600-fan set custom <回差> <温度:转速%> ...   # 共 6 个点
+  ```
+
+### 注意
+
+- 自动模式的曲线写在设备树里，修改需重新构建固件；其余模式无需刷机。
+- 过低的占空比可能无法让风扇起转，请观察实际效果。
 
 ## 安装扩展（APK 软件源）
 
@@ -72,8 +95,6 @@ OpenWrt 25.12 使用 `apk` 包管理器。两种镜像构建时都会生成与�
 apk update
 apk add luci-app-nikki      # 示例
 ```
-
-可用扩展：
 
 | 类别 | 软件包 |
 |------|--------|
@@ -101,6 +122,8 @@ apk add luci-app-nikki      # 示例
 3. **Wi-Fi 7（`mt76` / `mt7996`）稳定性补丁**
    - `901-mt7996-sta-rec-before-vow.patch`：修复 `wifi down; wifi up` 后客户端无法重新关联、必须重启的问题。
    - `902-mt7996-guard-pcie-recovery.patch` + `pci=noaer`：避免 L1 SER 恢复前 PCIe 链路断开导致内核崩溃。
+4. **LuCI 多频段发射功率列表**
+   - `scripts/apply_luci_patches.sh` 修补 `luci-mod-network` 的 `wireless.js`，修复多频段无线设备的发射功率选项。
 
 ## 支持的 USB 设备
 
@@ -113,14 +136,16 @@ apk add luci-app-nikki      # 示例
 
 1. 克隆 `openwrt-25.12`，并引入 Nikki feed、OpenClash、`luci-theme-argon`、`ddns-go` 与 DiskMan。
 2. 运行 `scripts/apply_patches.sh`：安装 DTS、注册设备、应用 `mt76` 补丁、安装风扇包、设置默认 LAN IP、复制 `files/` 覆盖文件。
-3. 使用 `config/tr3600.config`（标准版）或 `config/tr3600-full.config`（完整版）生成 `.config`，并校验关键选项，缺失即失败。
-4. 编译固件，生成 `SHA256SUMS`，并发布 GitHub Release（标签形如 `tr3600-25.12-YYYYMMDD-HHMM`）。
-5. 将 `.apk` 软件源发布到 GitHub Pages（`gh-pages` 分支，保留最近 5 次）。
+3. 更新并安装 feeds 后运行 `scripts/apply_luci_patches.sh`（LuCI 文件来自 luci feed，必须在 feeds 安装之后修改）。
+4. 使用 `config/tr3600.config`（标准版）或 `config/tr3600-full.config`（完整版）生成 `.config`，并校验关键选项，缺失即失败。
+5. 编译固件，生成 `SHA256SUMS`，并发布 GitHub Release（标签形如 `tr3600-25.12-YYYYMMDD-HHMM`）。Release 说明取自 `RELEASE_NOTES.md`，**每次改动都需更新其中的“本次更新”**。
+6. 将 `.apk` 软件源发布到 GitHub Pages（`gh-pages` 分支，保留最近 5 次）。
 
-本地验证补丁可在已克隆的 OpenWrt 目录上运行：
+本地验证补丁可在已克隆的 OpenWrt 目录上运行（LuCI 补丁需先执行 `feeds update -a && feeds install -a`）：
 
 ```sh
 bash scripts/apply_patches.sh /path/to/openwrt
+bash scripts/apply_luci_patches.sh /path/to/openwrt
 ```
 
 ## 仓库结构
@@ -129,11 +154,13 @@ bash scripts/apply_patches.sh /path/to/openwrt
 |------|------|
 | `.github/workflows/build.yml` | 构建、发布 Release 与 APK 软件源 |
 | `config/tr3600.config` / `config/tr3600-full.config` | 标准版 / 完整版 OpenWrt 配置 |
-| `dts/mt7987b-cudy-tr3600-v1.dts` | TR3600 v1 设备树 |
+| `dts/mt7987b-cudy-tr3600-v1.dts` | TR3600 v1 设备树（含风扇自动曲线） |
 | `patches/mt76/` | `mt7996` 稳定性补丁（`901`、`902`） |
-| `scripts/apply_patches.sh` | 补丁与覆盖文件应用脚本 |
+| `scripts/apply_patches.sh` | 补丁与覆盖文件应用脚本（feeds 安装前） |
+| `scripts/apply_luci_patches.sh` | LuCI 补丁脚本（feeds 安装后） |
 | `files/` | 固件覆盖文件（首次启动默认设置、`sysctl` 调优） |
 | `packages/luci-app-tr3600-fan/` | 风扇控制 LuCI 应用与守护进程 |
+| `RELEASE_NOTES.md` | 每次构建的更新内容，发布 Release 时作为说明 |
 
 ## 第三方组件
 

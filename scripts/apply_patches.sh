@@ -6,10 +6,10 @@ OWRT_DIR="${1:?usage: apply_patches.sh <openwrt-dir>}"
 
 cd "$OWRT_DIR"
 
-echo "[1/7] Installing unified Cudy TR3600 v1 DTS..."
+echo "[1/9] Installing unified Cudy TR3600 v1 DTS..."
 cp -v "$REPO_ROOT/dts/mt7987b-cudy-tr3600-v1.dts" target/linux/mediatek/dts/mt7987b-cudy-tr3600-v1.dts
 
-echo "[2/7] Registering cudy_tr3600-v1 in filogic.mk..."
+echo "[2/9] Registering cudy_tr3600-v1 in filogic.mk..."
 python3 - <<'PY'
 from pathlib import Path
 
@@ -47,7 +47,7 @@ assert "define Device/cudy_tr3600-v1" in p.read_text()
 print("  -> filogic.mk patched OK")
 PY
 
-echo "[3/7] Registering cudy,tr3600-v1 in 02_network, 05_set_preinit_iface, uboot-envtools..."
+echo "[3/9] Registering cudy,tr3600-v1 in 02_network, 05_set_preinit_iface, uboot-envtools..."
 python3 - <<'PY'
 from pathlib import Path
 
@@ -81,7 +81,7 @@ assert "cudy,tr3600-v1" in ub.read_text()
 print("  -> mediatek_filogic patched OK")
 PY
 
-echo "[4/7] Adding MT7990E entry to wifi_devices.json..."
+echo "[4/9] Adding MT7990E entry to wifi_devices.json..."
 python3 - <<'PY'
 from pathlib import Path
 
