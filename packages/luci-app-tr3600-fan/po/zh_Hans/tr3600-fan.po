@@ -56,7 +56,19 @@ msgid "Custom curve"
 msgstr "自定义曲线"
 
 msgid "Point %d"
-msgstr "第 %d 点"
+msgstr "点位 %d"
+
+msgid "Add point"
+msgstr "添加点位"
+
+msgid "Remove point"
+msgstr "删除点位"
+
+msgid "Use 2-12 points in ascending temperature order."
+msgstr "支持 2-12 个点，按温度从低到高设置"
+
+msgid "Use between 2 and 12 curve points."
+msgstr "请设置 2 到 12 个曲线点。"
 
 msgid "Hysteresis (°C)"
 msgstr "回差（°C）"

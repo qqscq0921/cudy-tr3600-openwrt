@@ -11,33 +11,60 @@ const T_MAX = 110;
 const CSS = `
 .tf { --tf-bg: var(--background-color-high, #fff); --tf-bd: var(--border-color-medium, rgba(128,128,128,.25));
 	--tf-mut: var(--text-color-medium, #6b7280); --tf-pri: var(--primary-color, #5e72e4);
-	--tf-ok: #2dce89; --tf-warn: #fb8c00; --tf-hot: #f5365c; max-width: 980px; }
-.tf-grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); margin-bottom: 16px; }
-.tf-card { background: var(--tf-bg); border: 1px solid var(--tf-bd); border-radius: 12px; padding: 18px 20px; box-shadow: 0 1px 3px rgba(0,0,0,.06); }
-.tf-card h3 { margin: 0 0 12px; font-size: 14px; font-weight: 600; color: var(--tf-mut); }
-.tf-big { font-size: 34px; font-weight: 700; line-height: 1.1; }
+	--tf-ok: #2dce89; --tf-warn: #fb8c00; --tf-hot: #f5365c;
+	width: 100%; max-width: 1440px; margin: 0 auto; padding: 4px 0 16px; }
+.tf > h2 { margin: 0 0 14px; font-size: 20px; font-weight: 600; }
+.tf-dashboard { display: grid; gap: 10px; grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(330px, 1.45fr); margin-bottom: 12px; }
+.tf-card { background: var(--tf-bg); border: 1px solid var(--tf-bd); border-radius: 8px; padding: 16px 18px; box-shadow: 0 1px 2px rgba(0,0,0,.04); }
+.tf-card h3 { margin: 0; font-size: 13px; font-weight: 600; color: var(--tf-mut); }
+.tf-stat { min-height: 88px; display: flex; flex-direction: column; justify-content: space-between; }
+.tf-big { font-size: 30px; font-weight: 700; line-height: 1.05; }
 .tf-big small { font-size: 16px; font-weight: 500; margin-left: 2px; color: var(--tf-mut); }
-.tf-sub { margin-top: 6px; font-size: 12px; color: var(--tf-mut); }
-.tf-bar { height: 8px; border-radius: 4px; background: var(--tf-bd); margin-top: 12px; overflow: hidden; }
+.tf-sub { font-size: 12px; color: var(--tf-mut); }
+.tf-bar { height: 6px; border-radius: 3px; background: var(--tf-bd); margin-top: 6px; overflow: hidden; }
 .tf-bar > i { display: block; height: 100%; border-radius: 4px; background: var(--tf-pri); transition: width .4s; }
-.tf-seg { display: flex; flex-wrap: wrap; gap: 8px; }
+.tf-mode-panel { min-height: 88px; display: flex; flex-direction: column; gap: 8px; justify-content: space-between; }
+.tf-mode { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.tf-seg { display: flex; flex-wrap: wrap; gap: 6px; }
 .tf-seg button { cursor: pointer; border: 1px solid var(--tf-bd); background: transparent; color: inherit;
-	border-radius: 8px; padding: 8px 16px; font-size: 14px; transition: all .15s; }
+	border-radius: 6px; padding: 7px 14px; font-size: 14px; transition: all .15s; }
 .tf-seg button:hover:not(:disabled) { border-color: var(--tf-pri); }
 .tf-seg button.on { background: var(--tf-pri); border-color: var(--tf-pri); color: #fff; }
 .tf-seg button:disabled { opacity: .5; cursor: not-allowed; }
-.tf-desc { margin: 12px 0 0; font-size: 13px; color: var(--tf-mut); }
-.tf-slider { display: flex; align-items: center; gap: 14px; margin-top: 16px; }
+.tf-desc { margin: 0; font-size: 12px; color: var(--tf-mut); }
+.tf-slider { display: flex; align-items: center; gap: 14px; margin-top: 10px; max-width: 520px; }
 .tf-slider input { flex: 1; }
 .tf-slider b { min-width: 56px; text-align: right; font-size: 18px; }
-.tf-legend { display: flex; flex-wrap: wrap; gap: 16px; font-size: 12px; color: var(--tf-mut); margin-top: 8px; }
+.tf-legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 12px; color: var(--tf-mut); margin-top: 10px; }
 .tf-legend b { display: inline-block; width: 12px; height: 3px; border-radius: 2px; margin-right: 6px; vertical-align: middle; }
+.tf-chart { margin-top: 10px; }
 .tf-chart svg { width: 100%; height: auto; display: block; }
 .tf-warn { color: var(--tf-hot); font-size: 13px; }
-.tf-edit { display: grid; gap: 4px 28px; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
-.tf-edit-row { display: flex; align-items: center; gap: 8px; margin: 4px 0; }
-.tf-edit-row label { flex: 1; font-size: 14px; }
-.tf-num { width: 76px !important; text-align: center; }
+.tf-editor { margin-bottom: 12px; }
+.tf-editor-head { margin-bottom: 12px; }
+.tf-editor-head h3 { margin: 0 !important; width: auto !important; max-width: none !important; }
+.tf-editor-note { margin-left: 10px; font-size: 12px; font-weight: 400; color: var(--tf-mut); white-space: nowrap; }
+.tf-edit { display: grid; grid-template-columns: repeat(2, 380px); row-gap: 8px; column-gap: 180px; width: fit-content; margin: 0 auto; }
+.tf-edit-row { display: grid; align-items: center; grid-template-columns: 42px 30px 102px 30px 102px 28px; gap: 5px; min-width: 0; padding: 7px 8px; border: 1px solid var(--tf-bd); border-radius: 6px; }
+.tf-point-index { color: var(--tf-mut); font-size: 12px; text-align: center; }
+.tf-field-label { color: var(--tf-mut); font-size: 12px; }
+.tf-field { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.tf-field .tf-num { width: 68px !important; }
+.tf-unit { color: var(--tf-mut); font-size: 12px; }
+.tf-num { width: 60px !important; min-width: 0; height: 32px; text-align: center; }
+.tf-point-remove { width: 26px; min-width: 26px !important; height: 26px; padding: 0 !important; box-sizing: border-box; justify-self: end; color: #b91c1c !important; background: #fef2f2 !important; border-color: #fecaca !important; }
+.tf-editor-footer { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding-top: 12px; margin-top: 12px; border-top: 1px solid var(--tf-bd); }
+.tf-hyst { display: flex; align-items: center; gap: 8px; }
+.tf-hyst label { font-size: 13px; color: var(--tf-mut); }
+.tf-editor-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.tf-editor-actions .tf-action-save { background: #2563eb; border-color: #2563eb; color: #fff; }
+.tf-editor-actions .tf-action-add { background: #ecfdf5; border-color: #86efac; color: #15803d; }
+.tf-editor-actions .tf-action-auto { background: #eff6ff; border-color: #bfdbfe; color: #1d4ed8; }
+.tf-editor-actions .tf-action-quiet { background: #f0fdf4; border-color: #bbf7d0; color: #15803d; }
+@media (max-width: 1200px) { .tf-dashboard { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 1200px) { .tf-edit { column-gap: 36px; } }
+@media (max-width: 820px) { .tf-edit { grid-template-columns: 380px; } }
+@media (max-width: 700px) { .tf-dashboard { grid-template-columns: 1fr; } .tf-edit { grid-template-columns: minmax(0, 1fr); width: 100%; } .tf-edit-row { grid-template-columns: 42px 30px minmax(0, 1fr) 30px minmax(0, 1fr) 26px; } .tf-field .tf-num { width: 64px !important; min-width: 0 !important; } .tf-card { padding: 14px; } }
 `;
 
 function exec(args) {
@@ -116,19 +143,26 @@ return view.extend({
 		const pctInputs = [];
 		const hystInput = E('input', { type: 'number', min: '1', max: '10', step: '1', class: 'tf-num' });
 		const editorMsg = E('p', { class: 'tf-warn' });
-		const saveBtn = E('button', { class: 'on', click: function() { saveCustom(); } }, _('Save curve'));
+		const saveBtn = E('button', { type: 'button', class: 'tf-action-save', click: function() { saveCustom(); } }, _('Save curve'));
+		const addPointBtn = E('button', { type: 'button', class: 'tf-action-add', click: function() { addPoint(); onEdit(); } }, _('Add point'));
 		const editorRows = E('div', { class: 'tf-edit' });
-		const editor = E('div', { class: 'tf-card', style: 'margin-bottom:16px' }, [
-			E('h3', {}, _('Custom curve')),
-			editorRows,
-			E('div', { class: 'tf-edit-row', style: 'margin-top:10px' }, [
-				E('label', {}, _('Hysteresis (°C)')), hystInput
+		const editor = E('div', { class: 'tf-card tf-editor' }, [
+			E('div', { class: 'tf-editor-head' }, [
+				E('h3', {}, [
+					_('Custom curve'),
+					E('span', { class: 'tf-editor-note' }, _('Use 2-12 points in ascending temperature order.'))
+				])
 			]),
+			editorRows,
 			editorMsg,
-			E('div', { class: 'tf-seg', style: 'margin-top:12px' }, [
-				saveBtn,
-				E('button', { click: function() { loadPreset('auto_curve'); } }, _('Load Automatic preset')),
-				E('button', { click: function() { loadPreset('quiet_curve'); } }, _('Load Quiet preset'))
+			E('div', { class: 'tf-editor-footer' }, [
+				E('div', { class: 'tf-hyst' }, [ E('label', {}, _('Hysteresis (°C)')), hystInput ]),
+				E('div', { class: 'tf-editor-actions' }, [
+					saveBtn,
+					addPointBtn,
+					E('button', { type: 'button', class: 'tf-action-auto', click: function() { loadPreset('auto_curve'); } }, _('Load Automatic preset')),
+					E('button', { type: 'button', class: 'tf-action-quiet', click: function() { loadPreset('quiet_curve'); } }, _('Load Quiet preset'))
+				])
 			])
 		]);
 
@@ -140,6 +174,9 @@ return view.extend({
 			const pts = customDraft();
 			const h = Number(hystInput.value);
 			let err = '';
+
+			if (pts.length < 2 || pts.length > 12)
+				return _('Use between 2 and 12 curve points.');
 
 			for (let i = 0; i < pts.length && !err; i++) {
 				const t = pts[i][0], p = pts[i][1];
@@ -162,19 +199,62 @@ return view.extend({
 			render();
 		}
 
+		function renumberPoints() {
+			Array.prototype.forEach.call(editorRows.children, function(row, index) {
+				row.firstChild.textContent = _('Point %d').format(index + 1);
+			});
+		}
+
+		function addPoint(temp, pct) {
+			if (tempInputs.length >= 12)
+				return;
+			const last = customDraft().slice(-1)[0] || [ 40, step ];
+
+			const t = E('input', { type: 'number', min: '30', max: '99', step: '1', class: 'tf-num' });
+			const p = E('input', { type: 'number', min: String(step), max: String(maxPct), step: String(step), class: 'tf-num' });
+			const remove = E('button', {
+				type: 'button', class: 'tf-point-remove', title: _('Remove point'),
+				click: function() {
+					if (tempInputs.length <= 2)
+						return;
+					const index = tempInputs.indexOf(t);
+					tempInputs.splice(index, 1);
+					pctInputs.splice(index, 1);
+					editorRows.removeChild(row);
+					renumberPoints();
+					onEdit();
+				}
+			}, '-');
+			const row = E('div', { class: 'tf-edit-row' }, [
+				E('span', { class: 'tf-point-index' }, ''),
+				E('span', { class: 'tf-field-label' }, _('Temperature')),
+				E('div', { class: 'tf-field' }, [ t, E('span', { class: 'tf-unit' }, '°C') ]),
+				E('span', { class: 'tf-field-label' }, _('Fan speed')),
+				E('div', { class: 'tf-field' }, [ p, E('span', { class: 'tf-unit' }, '%') ]), remove
+			]);
+
+			t.value = temp == null ? Math.min(99, last[0] + 5) : temp;
+			p.value = pct == null ? last[1] : pct;
+			t.addEventListener('input', onEdit);
+			p.addEventListener('input', onEdit);
+			tempInputs.push(t);
+			pctInputs.push(p);
+			editorRows.appendChild(row);
+			renumberPoints();
+		}
+
+		function replaceEditorPoints(curve) {
+			editorRows.innerHTML = '';
+			tempInputs.splice(0, tempInputs.length);
+			pctInputs.splice(0, pctInputs.length);
+			curve.forEach(function(point) {
+				addPoint(point[0], point[1]);
+			});
+		}
+
 		function buildEditor() {
-			const n = parseCurve(st.custom_curve).length || 6;
-			for (let i = 0; i < n; i++) {
-				const t = E('input', { type: 'number', min: '30', max: '99', step: '1', class: 'tf-num' });
-				const p = E('input', { type: 'number', min: String(step), max: String(maxPct), step: String(step), class: 'tf-num' });
-				t.addEventListener('input', onEdit);
-				p.addEventListener('input', onEdit);
-				tempInputs.push(t);
-				pctInputs.push(p);
-				editorRows.appendChild(E('div', { class: 'tf-edit-row' }, [
-					E('label', {}, _('Point %d').format(i + 1)), t, E('span', {}, '°C →'), p, E('span', {}, '%')
-				]));
-			}
+			const curve = parseCurve(st.custom_curve);
+			replaceEditorPoints(curve.length ? curve : parseCurve(st.auto_curve));
 			hystInput.addEventListener('input', onEdit);
 		}
 
@@ -190,12 +270,16 @@ return view.extend({
 		}
 
 		function syncEditor() {
-			if (!editorDirty)
-				fillEditor(parseCurve(st.custom_curve), Number(st.custom_hyst) || 3);
+			if (!editorDirty) {
+				const curve = parseCurve(st.custom_curve);
+				if (curve.length !== tempInputs.length)
+					replaceEditorPoints(curve);
+				fillEditor(curve, Number(st.custom_hyst) || 3);
+			}
 		}
 
 		function loadPreset(key) {
-			fillEditor(parseCurve(st[key]));
+			replaceEditorPoints(parseCurve(st[key]));
 			editorDirty = true;
 			render();
 		}
@@ -237,7 +321,7 @@ return view.extend({
 		}
 
 		function drawChart() {
-			const W = 640, H = 260, L = 44, R = 14, T = 12, B = 30;
+			const W = 1040, H = 260, L = 56, R = 18, T = 12, B = 32;
 			const x = function(t) { return (L + (Math.min(T_MAX, Math.max(T_MIN, t)) - T_MIN) / (T_MAX - T_MIN) * (W - L - R)).toFixed(1); };
 			const y = function(p) { return (H - B - p / 100 * (H - T - B)).toFixed(1); };
 			const temp = Number(st.temp) / 1000;
@@ -293,9 +377,9 @@ return view.extend({
 
 			el.seg.innerHTML = '';
 			modes.forEach(function(m) {
-				el.seg.appendChild(E('button', {
+				const attrs = {
+					type: 'button',
 					class: st.mode === m[0] ? 'on' : '',
-					disabled: !avail || busy,
 					click: function() {
 						if (st.mode === m[0])
 							return;
@@ -307,7 +391,12 @@ return view.extend({
 						else
 							apply([ 'set', m[0] ]);
 					}
-				}, m[1]));
+				};
+
+				// Boolean HTML attributes disable controls whenever they are present.
+				if (!avail || busy)
+					attrs.disabled = true;
+				el.seg.appendChild(E('button', attrs, m[1]));
 			});
 			el.desc.textContent = (modes.filter(function(m) { return m[0] === st.mode; })[0] || modes[0])[2];
 
@@ -353,13 +442,13 @@ return view.extend({
 			E('style', {}, CSS),
 			E('h2', {}, _('Fan Control')),
 			el.warn,
-			E('div', { class: 'tf-grid' }, [
-				E('div', { class: 'tf-card' }, [ E('h3', {}, _('Temperature')), el.temp, el.tempSub ]),
-				E('div', { class: 'tf-card' }, [ E('h3', {}, _('Fan speed')), el.pct, el.pctSub, E('div', { class: 'tf-bar' }, el.bar) ]),
-				E('div', { class: 'tf-card' }, [ E('h3', {}, _('PWM output')), el.pwm, el.pwmSub ])
-			]),
-			E('div', { class: 'tf-card', style: 'margin-bottom:16px' }, [
-				E('h3', {}, _('Mode')), el.seg, el.desc, sliderBox
+			E('div', { class: 'tf-dashboard' }, [
+				E('div', { class: 'tf-card tf-stat' }, [ E('h3', {}, _('Temperature')), el.temp, el.tempSub ]),
+				E('div', { class: 'tf-card tf-stat' }, [ E('h3', {}, _('Fan speed')), el.pct, el.pctSub, E('div', { class: 'tf-bar' }, el.bar) ]),
+				E('div', { class: 'tf-card tf-stat' }, [ E('h3', {}, _('PWM output')), el.pwm, el.pwmSub ]),
+				E('div', { class: 'tf-card tf-mode-panel' }, [
+					E('div', { class: 'tf-mode' }, [ E('h3', {}, _('Mode')), el.seg ]), el.desc, sliderBox
+				])
 			]),
 			editor,
 			E('div', { class: 'tf-card' }, [

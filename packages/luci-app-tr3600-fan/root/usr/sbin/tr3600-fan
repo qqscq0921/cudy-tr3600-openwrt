@@ -12,7 +12,8 @@ AUTO_HYST=3
 # Quiet curve, handled by the daemon.
 QUIET_CURVE="62:40 70:50 78:65 85:80 90:90 95:100"
 QUIET_HYST=4
-CURVE_POINTS=6
+MIN_CURVE_POINTS=2
+MAX_CURVE_POINTS=12
 # Safety limits in C.
 FORCE_MAX_TEMP=100
 RESTORE_AUTO_TEMP=110
@@ -198,7 +199,8 @@ set_custom() {
 	''|*[!0-9]*) echo "invalid hysteresis" >&2; return 1 ;;
 	esac
 	[ "$hyst" -ge 1 ] && [ "$hyst" -le 10 ] || { echo "hysteresis must be 1-10" >&2; return 1; }
-	[ "$#" -eq "$CURVE_POINTS" ] || { echo "expected $CURVE_POINTS TEMP:PERCENT points" >&2; return 1; }
+	[ "$#" -ge "$MIN_CURVE_POINTS" ] && [ "$#" -le "$MAX_CURVE_POINTS" ] ||
+		{ echo "expected $MIN_CURVE_POINTS-$MAX_CURVE_POINTS TEMP:PERCENT points" >&2; return 1; }
 
 	for point in "$@"; do
 		t="${point%%:*}"
