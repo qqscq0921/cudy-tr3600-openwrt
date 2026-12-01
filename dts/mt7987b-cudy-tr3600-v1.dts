@@ -5,7 +5,7 @@
  *  - OpenWrt PR #24596 (512 MiB memory, fan_3p3v GPIO6 regulator, &eth, partitions)
  *  - OpenWrt PR #25860 (PWM0 fan channel, red/white LEDs, MAC layout)
  *  - OpenWrt PR #25996 (RTL8221B WAN PHY eee-broken-100tx/1000t fix for 6.12)
- *  - Community verified tuning (68/78/88C silent fan curve, pci=noaer, USB2 stability)
+ *  - Community verified tuning (45-76C fan curve, 5% fan steps, pci=noaer, USB2 stability)
  */
 
 /dts-v1/;
@@ -91,25 +91,76 @@
 &fan {
 	fan-supply = <&fan_3p3v>;
 	pwms = <&pwm 0 50000 0>;
-	cooling-levels = <0 128 200 255>;
+	cooling-levels = <0 13 26 38 51 64 77 89 102 115 128 140 153 166 179 191 204 217 230 242 255>;
 	status = "okay";
 };
 
 &cpu_thermal {
 	trips {
 		cpu_trip_active_low: active-low {
-			temperature = <68000>;
-			hysteresis = <5000>;
+			temperature = <45000>;
+			hysteresis = <3000>;
 		};
 
 		cpu_trip_active_med: active-med {
-			temperature = <78000>;
-			hysteresis = <5000>;
+			temperature = <52000>;
+			hysteresis = <3000>;
 		};
 
 		cpu_trip_active_high: active-high {
-			temperature = <88000>;
-			hysteresis = <5000>;
+			temperature = <58000>;
+			hysteresis = <3000>;
+		};
+
+		cpu_trip_fan_l4: fan-l4 {
+			temperature = <64000>;
+			hysteresis = <3000>;
+			type = "active";
+		};
+
+		cpu_trip_fan_l5: fan-l5 {
+			temperature = <70000>;
+			hysteresis = <3000>;
+			type = "active";
+		};
+
+		cpu_trip_fan_l6: fan-l6 {
+			temperature = <76000>;
+			hysteresis = <3000>;
+			type = "active";
+		};
+	};
+
+	cooling-maps {
+		/* Fan states are 5% steps (state N = N*5%). Upstream maps low/med/high via these node names; keep them and add three more. */
+		cpu-passive {
+			cooling-device = <&fan 9 9>;
+			trip = <&cpu_trip_active_low>;
+		};
+
+		cpu-active-low {
+			cooling-device = <&fan 11 11>;
+			trip = <&cpu_trip_active_med>;
+		};
+
+		cpu-active-high {
+			cooling-device = <&fan 13 13>;
+			trip = <&cpu_trip_active_high>;
+		};
+
+		cpu-fan-l4 {
+			cooling-device = <&fan 16 16>;
+			trip = <&cpu_trip_fan_l4>;
+		};
+
+		cpu-fan-l5 {
+			cooling-device = <&fan 18 18>;
+			trip = <&cpu_trip_fan_l5>;
+		};
+
+		cpu-fan-l6 {
+			cooling-device = <&fan 20 20>;
+			trip = <&cpu_trip_fan_l6>;
 		};
 	};
 };

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
-# Vendored from https://github.com/MichaelJiangg/luci-app-tr3600-fan at a13235a.
+# Originally vendored from https://github.com/MichaelJiangg/luci-app-tr3600-fan at a13235a;
+# backend and LuCI view have since been rewritten (6 levels, quiet mode, dashboard UI).
 
 include $(TOPDIR)/rules.mk
 

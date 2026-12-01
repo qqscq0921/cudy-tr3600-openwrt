@@ -1,3 +1,5 @@
 config fan 'main'
 	option mode 'auto'
-	option level '2'
+	option manual_pct '50'
+	option custom_curve '45:45 52:55 58:65 64:80 70:90 76:100'
+	option custom_hyst '3'

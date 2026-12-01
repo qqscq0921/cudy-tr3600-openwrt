@@ -1,56 +1,98 @@
 msgid ""
 msgstr "Content-Type: text/plain; charset=UTF-8\n"
 
-msgid "智能风扇"
-msgstr "智能风扇"
+msgid "Fan Control"
+msgstr "风扇控制"
 
-msgid "Automatic thermal control"
-msgstr "自动温控"
-
-msgid "Manual speed"
-msgstr "手动转速"
-
-msgid "Fan speed"
-msgstr "风扇转速"
+msgid "Temperature"
+msgstr "温度"
 
 msgid "CPU temperature"
 msgstr "CPU 温度"
 
-msgid "Thermal policy"
-msgstr "温控策略"
+msgid "Fan speed"
+msgstr "风扇转速"
+
+msgid "Target fan speed"
+msgstr "当前目标转速"
+
+msgid "Fan stopped"
+msgstr "风扇已停转"
+
+msgid "PWM output"
+msgstr "PWM 输出"
+
+msgid "PWM value"
+msgstr "PWM 值"
 
 msgid "Mode"
 msgstr "模式"
 
-msgid "Apply"
-msgstr "应用"
+msgid "Automatic"
+msgstr "自动"
 
-msgid "Unavailable"
-msgstr "不可用"
+msgid "Quiet"
+msgstr "静音"
 
-msgid "User-space"
-msgstr "用户空间"
+msgid "Custom"
+msgstr "自定义"
+
+msgid "Manual"
+msgstr "手动"
+
+msgid "Kernel thermal control with a balanced curve. Recommended for daily use."
+msgstr "由内核温控按均衡曲线调速，日常使用推荐。"
+
+msgid "Quieter curve: the fan stays slower until the CPU gets warmer."
+msgstr "更安静的曲线：CPU 温度更高时风扇才会提速。"
+
+msgid "Define the temperature and fan speed of every curve point yourself."
+msgstr "自行设定曲线上每个点的温度和风扇转速。"
+
+msgid "Hold a fixed fan speed. Overheating protection still applies."
+msgstr "固定风扇转速（每 5% 一档），过热保护依然生效。"
+
+msgid "Custom curve"
+msgstr "自定义曲线"
+
+msgid "Point %d"
+msgstr "第 %d 点"
+
+msgid "Hysteresis (°C)"
+msgstr "回差（°C）"
+
+msgid "Save curve"
+msgstr "保存曲线"
+
+msgid "Load Automatic preset"
+msgstr "载入自动预设"
+
+msgid "Load Quiet preset"
+msgstr "载入静音预设"
+
+msgid "Temperatures must be whole numbers between 30 and 99 °C."
+msgstr "温度必须是 30 到 99 °C 之间的整数。"
+
+msgid "Temperatures must be strictly ascending."
+msgstr "各点温度必须严格递增。"
+
+msgid "Fan speed must be a multiple of %d%% between %d%% and %d%%."
+msgstr "风扇转速必须是 %d%% 的整数倍，范围 %d%% 到 %d%%。"
+
+msgid "Fan speed must not decrease as temperature rises."
+msgstr "温度升高时风扇转速不能下降。"
+
+msgid "Hysteresis must be between 1 and 10 °C."
+msgstr "回差必须在 1 到 10 °C 之间。"
+
+msgid "Fan curve"
+msgstr "风扇曲线"
+
+msgid "Current"
+msgstr "当前"
 
 msgid "Fan control command failed"
 msgstr "风扇控制命令执行失败"
-
-msgid "Fan setting applied."
-msgstr "风扇设置已应用。"
-
-msgid "Off"
-msgstr "关闭"
-
-msgid "Low (about 50%)"
-msgstr "低速（约 50%）"
-
-msgid "Medium (about 75%)"
-msgstr "中速（约 75%）"
-
-msgid "High (100%)"
-msgstr "高速（100%）"
-
-msgid "Manual mode uses the kernel user-space thermal policy. At 100 °C the fan is forced to full speed; at 110 °C automatic thermal control is restored."
-msgstr "手动模式使用内核 user-space 温控策略。达到 100 °C 时强制全速，达到 110 °C 时恢复自动温控。"
 
 msgid "The PWM fan cooling device was not detected."
 msgstr "未检测到 PWM 风扇冷却设备。"

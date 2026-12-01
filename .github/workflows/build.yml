@@ -234,6 +234,12 @@ jobs:
     needs: build
     runs-on: ubuntu-24.04
     steps:
+      - name: Checkout release notes
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: RELEASE_NOTES.md
+          sparse-checkout-cone-mode: false
+
       - name: Download firmware artifacts
         uses: actions/download-artifact@v4
         with:
@@ -246,10 +252,17 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           TAG="tr3600-25.12-$(date -u +%Y%m%d-%H%M)"
+          {
+            cat RELEASE_NOTES.md
+            echo
+            echo "---"
+            echo
+            echo '标准版保留 LuCI、终端、风扇控制、USB 网卡驱动和诊断工具；完整版额外包含 Nikki、代理所需内核组件及 Tailscale。默认 LAN IP：`192.168.10.1`。'
+          } > release-body.md
           gh release create "$TAG" release-files/* \
             --repo "$GITHUB_REPOSITORY" \
             --title "Cudy TR3600 v1 — OpenWrt 25.12（标准版 + 完整版）" \
-            --notes "标准版保留 LuCI、终端、风扇控制、USB 网卡驱动和诊断工具；完整版额外包含 Nikki、代理所需内核组件及 Tailscale。默认 LAN IP：\`192.168.10.1\`."
+            --notes-file release-body.md
 
   pages:
     needs: build

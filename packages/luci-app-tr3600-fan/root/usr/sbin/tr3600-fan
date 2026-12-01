@@ -3,10 +3,37 @@
 PATH=/usr/sbin:/usr/bin:/sbin:/bin
 CONFIG=tr3600-fan.main
 
+# The fan cooling device has 21 states: state N runs the fan at N * 5 percent.
+# Keep this in sync with cooling-levels in the DTS.
+STEP=5
+# Automatic curve (kernel step_wise, "tempC:percent") and hysteresis in C. Keep in sync with the DTS trips.
+AUTO_CURVE="45:45 52:55 58:65 64:80 70:90 76:100"
+AUTO_HYST=3
+# Quiet curve, handled by the daemon.
+QUIET_CURVE="62:40 70:50 78:65 85:80 90:90 95:100"
+QUIET_HYST=4
+CURVE_POINTS=6
+# Safety limits in C.
+FORCE_MAX_TEMP=100
+RESTORE_AUTO_TEMP=110
+
+num() {
+	case "$1" in
+	''|*[!0-9]*) echo "${2:-0}" ;;
+	*) echo "$1" ;;
+	esac
+}
+
+read_file() {
+	cat "$1" 2>/dev/null
+}
+
 fan_cdev() {
+	local c
+
 	for c in /sys/class/thermal/cooling_device*; do
 		[ -r "$c/type" ] || continue
-		case "$(cat "$c/type" 2>/dev/null)" in
+		case "$(read_file "$c/type")" in
 		pwm-fan|pwm_fan|fan)
 			echo "$c"
 			return 0
@@ -17,9 +44,11 @@ fan_cdev() {
 }
 
 thermal_zone() {
+	local z
+
 	for z in /sys/class/thermal/thermal_zone*; do
 		[ -r "$z/type" ] || continue
-		case "$(cat "$z/type" 2>/dev/null)" in
+		case "$(read_file "$z/type")" in
 		*cpu*|*CPU*|soc_thermal)
 			echo "$z"
 			return 0
@@ -34,16 +63,54 @@ thermal_zone() {
 	return 1
 }
 
+fan_hwmon() {
+	local h
+
+	for h in /sys/class/hwmon/hwmon*; do
+		[ -r "$h/pwm1" ] || continue
+		echo "$h"
+		return 0
+	done
+	return 1
+}
+
 fan_state_file() {
 	local fan
+
 	fan="$(fan_cdev)"
 	[ -n "$fan" ] && [ -w "$fan/cur_state" ] && echo "$fan/cur_state"
 }
 
 policy_file() {
 	local zone
+
 	zone="$(thermal_zone)"
 	[ -n "$zone" ] && [ -w "$zone/policy" ] && echo "$zone/policy"
+}
+
+fan_max_level() {
+	local fan
+
+	fan="$(fan_cdev)"
+	num "$([ -n "$fan" ] && read_file "$fan/max_state")" 20
+}
+
+max_pct() {
+	echo $(($(fan_max_level) * STEP))
+}
+
+cpu_temp() {
+	local zone
+
+	zone="$(thermal_zone)"
+	num "$([ -n "$zone" ] && read_file "$zone/temp")" 0
+}
+
+cur_pct() {
+	local fan
+
+	fan="$(fan_cdev)"
+	echo $(($(num "$([ -n "$fan" ] && read_file "$fan/cur_state")" 0) * STEP))
 }
 
 set_policy() {
@@ -56,108 +123,184 @@ set_policy() {
 	echo "$policy" > "$file"
 }
 
-set_state() {
-	local state="$1"
-	local file max
+set_pct() {
+	local pct file state max
 
+	pct="$(num "$1" 0)"
 	file="$(fan_state_file)"
 	[ -n "$file" ] || return 1
-	max="$(cat "${file%/cur_state}/max_state" 2>/dev/null)"
-	case "$state" in
-	0|1|2|3) ;;
-	*) state=0 ;;
-	esac
-
-	[ -n "$max" ] && [ "$state" -gt "$max" ] 2>/dev/null && state="$max"
+	state=$((pct / STEP))
+	max="$(fan_max_level)"
+	[ "$state" -gt "$max" ] && state="$max"
 	echo "$state" > "$file"
 }
 
 config_mode() {
-	uci -q get "$CONFIG.mode" 2>/dev/null || echo auto
+	case "$(uci -q get "$CONFIG.mode")" in
+	quiet) echo quiet ;;
+	custom) echo custom ;;
+	manual) echo manual ;;
+	*) echo auto ;;
+	esac
 }
 
-config_level() {
-	uci -q get "$CONFIG.level" 2>/dev/null || echo 2
+manual_pct() {
+	num "$(uci -q get "$CONFIG.manual_pct")" 50
+}
+
+custom_curve() {
+	local c
+
+	c="$(uci -q get "$CONFIG.custom_curve")"
+	echo "${c:-$AUTO_CURVE}"
+}
+
+custom_hyst() {
+	num "$(uci -q get "$CONFIG.custom_hyst")" 3
+}
+
+save_mode() {
+	uci set "$CONFIG.mode=$1"
+	uci commit tr3600-fan
 }
 
 set_auto() {
-	uci set "$CONFIG.mode=auto"
-	uci commit tr3600-fan
+	save_mode auto
 	set_policy "$(policy_file)" step_wise || true
 }
 
-set_manual() {
-	local level="$1"
-
-	case "$level" in
-	0|1|2|3) ;;
-	*) echo "invalid level" >&2; return 1 ;;
-	esac
-
-	uci set "$CONFIG.mode=manual"
-	uci set "$CONFIG.level=$level"
-	uci commit tr3600-fan
+set_quiet() {
+	save_mode quiet
 	set_policy "$(policy_file)" user_space || true
-	set_state "$level"
+}
+
+set_manual() {
+	local pct="$1"
+
+	case "$pct" in
+	''|*[!0-9]*) echo "invalid percentage" >&2; return 1 ;;
+	esac
+	[ $((pct % STEP)) -eq 0 ] && [ "$pct" -le "$(max_pct)" ] ||
+		{ echo "percentage must be a multiple of $STEP up to $(max_pct)" >&2; return 1; }
+
+	uci set "$CONFIG.manual_pct=$pct"
+	save_mode manual
+	set_policy "$(policy_file)" user_space || true
+	set_pct "$pct"
+}
+
+set_custom() {
+	local hyst="$1"
+	local point t p prev_t=0 prev_p=0 n=0 curve=""
+
+	shift
+	case "$hyst" in
+	''|*[!0-9]*) echo "invalid hysteresis" >&2; return 1 ;;
+	esac
+	[ "$hyst" -ge 1 ] && [ "$hyst" -le 10 ] || { echo "hysteresis must be 1-10" >&2; return 1; }
+	[ "$#" -eq "$CURVE_POINTS" ] || { echo "expected $CURVE_POINTS TEMP:PERCENT points" >&2; return 1; }
+
+	for point in "$@"; do
+		t="${point%%:*}"
+		p="${point##*:}"
+		case "$t$p" in
+		''|*[!0-9]*) echo "invalid point $point" >&2; return 1 ;;
+		esac
+		[ "$t" != "$point" ] || { echo "invalid point $point" >&2; return 1; }
+		[ "$t" -ge 30 ] && [ "$t" -lt "$FORCE_MAX_TEMP" ] || { echo "temperature must be 30-99" >&2; return 1; }
+		[ "$t" -gt "$prev_t" ] || { echo "temperatures must be ascending" >&2; return 1; }
+		[ "$p" -ge "$STEP" ] && [ "$p" -le "$(max_pct)" ] && [ $((p % STEP)) -eq 0 ] ||
+			{ echo "percentage must be a multiple of $STEP between $STEP and $(max_pct)" >&2; return 1; }
+		[ "$p" -ge "$prev_p" ] || { echo "percentages must not decrease" >&2; return 1; }
+		prev_t="$t"
+		prev_p="$p"
+		curve="$curve $point"
+	done
+
+	uci set "$CONFIG.custom_curve=${curve# }"
+	uci set "$CONFIG.custom_hyst=$hyst"
+	save_mode custom
+	set_policy "$(policy_file)" user_space || true
+}
+
+# Percentage for a temperature (mC) on a "tempC:percent" curve, with hysteresis (C) relative to the current percentage.
+curve_pct() {
+	local temp="$1" cur="$2" hyst="$3" curve="$4"
+	local pct=0 point th p
+
+	for point in $curve; do
+		th=$((${point%%:*} * 1000))
+		p="${point##*:}"
+		if [ "$temp" -ge "$th" ] ||
+			{ [ "$cur" -ge "$p" ] && [ "$temp" -gt $((th - hyst * 1000)) ]; }; then
+			pct="$p"
+		fi
+	done
+	echo "$pct"
 }
 
 status() {
-	local fan zone mode level max temp policy
+	local fan zone hw policy pwm rpm
 
 	fan="$(fan_cdev)"
 	zone="$(thermal_zone)"
-	mode="$(config_mode)"
-	level=0
-	max=0
-	temp=0
+	hw="$(fan_hwmon)"
 	policy=unknown
+	pwm=0
+	rpm=""
 
-	if [ -n "$fan" ]; then
-		level="$(cat "$fan/cur_state" 2>/dev/null)"
-		max="$(cat "$fan/max_state" 2>/dev/null)"
+	[ -n "$zone" ] && policy="$(read_file "$zone/policy")"
+	if [ -n "$hw" ]; then
+		pwm="$(num "$(read_file "$hw/pwm1")" 0)"
+		rpm="$(read_file "$hw/fan1_input")"
 	fi
-	if [ -n "$zone" ]; then
-		temp="$(cat "$zone/temp" 2>/dev/null)"
-		policy="$(cat "$zone/policy" 2>/dev/null)"
-	fi
-
-	case "$temp" in
-	''|*[!0-9]*) temp=0 ;;
-	esac
 
 	printf 'available=%s\n' "${fan:+1}"
-	printf 'mode=%s\n' "$mode"
-	printf 'level=%s\n' "$level"
-	printf 'max_level=%s\n' "${max:-0}"
-	printf 'temp=%s\n' "$temp"
+	printf 'mode=%s\n' "$(config_mode)"
+	printf 'manual_pct=%s\n' "$(manual_pct)"
+	printf 'pct=%s\n' "$(cur_pct)"
+	printf 'max_pct=%s\n' "$(max_pct)"
+	printf 'step=%s\n' "$STEP"
+	printf 'temp=%s\n' "$(cpu_temp)"
+	printf 'pwm=%s\n' "$pwm"
+	printf 'rpm=%s\n' "$(num "$rpm" -1)"
 	printf 'policy=%s\n' "$policy"
+	printf 'auto_curve=%s\n' "$AUTO_CURVE"
+	printf 'auto_hyst=%s\n' "$AUTO_HYST"
+	printf 'quiet_curve=%s\n' "$QUIET_CURVE"
+	printf 'quiet_hyst=%s\n' "$QUIET_HYST"
+	printf 'custom_curve=%s\n' "$(custom_curve)"
+	printf 'custom_hyst=%s\n' "$(custom_hyst)"
+	printf 'force_max_temp=%s\n' "$FORCE_MAX_TEMP"
+	printf 'restore_auto_temp=%s\n' "$RESTORE_AUTO_TEMP"
 }
 
 daemon_loop() {
-	local mode level temp
+	local mode pct temp
 
 	while :; do
 		mode="$(config_mode)"
-		if [ "$mode" = manual ]; then
-			temp="$(status | sed -n 's/^temp=//p')"
-			case "$temp" in
-			''|*[!0-9]*) temp=0 ;;
-			esac
+		if [ "$mode" = auto ]; then
+			set_policy "$(policy_file)" step_wise || true
+		else
+			temp="$(cpu_temp)"
 
-			if [ "$temp" -ge 110000 ] 2>/dev/null; then
+			if [ "$temp" -ge $((RESTORE_AUTO_TEMP * 1000)) ]; then
 				logger -t tr3600-fan "temperature ${temp}mC, restoring automatic thermal control"
 				set_auto
-				set_state 3
+				set_pct "$(max_pct)"
 			else
 				set_policy "$(policy_file)" user_space || true
-				level="$(config_level)"
-				[ "$temp" -ge 100000 ] 2>/dev/null && level=3
-				set_state "$level"
+				case "$mode" in
+				quiet) pct="$(curve_pct "$temp" "$(cur_pct)" "$QUIET_HYST" "$QUIET_CURVE")" ;;
+				custom) pct="$(curve_pct "$temp" "$(cur_pct)" "$(custom_hyst)" "$(custom_curve)")" ;;
+				*) pct="$(manual_pct)" ;;
+				esac
+				[ "$temp" -ge $((FORCE_MAX_TEMP * 1000)) ] && pct="$(max_pct)"
+				set_pct "$pct"
 			fi
-		else
-			set_policy "$(policy_file)" step_wise || true
 		fi
-		sleep 10
+		sleep 5
 	done
 }
 
@@ -168,15 +311,17 @@ get)
 set)
 	case "$2" in
 	auto) set_auto ;;
+	quiet) set_quiet ;;
+	custom) shift 2; set_custom "$@" ;;
 	manual) set_manual "$3" ;;
-	*) echo "usage: $0 set {auto|manual LEVEL}" >&2; exit 1 ;;
+	*) echo "usage: $0 set {auto|quiet|custom HYST TEMP:PCT...|manual PCT}" >&2; exit 1 ;;
 	esac
 	;;
 daemon)
 	daemon_loop
 	;;
 *)
-	echo "usage: $0 {get|set auto|set manual LEVEL|daemon}" >&2
+	echo "usage: $0 {get|set auto|set quiet|set custom HYST TEMP:PCT...|set manual PCT|daemon}" >&2
 	exit 1
 	;;
 esac

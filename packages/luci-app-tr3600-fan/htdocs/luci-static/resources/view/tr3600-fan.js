@@ -4,8 +4,44 @@
 'require ui';
 'require poll';
 
+const BIN = '/usr/sbin/tr3600-fan';
+const T_MIN = 30;
+const T_MAX = 110;
+
+const CSS = `
+.tf { --tf-bg: var(--background-color-high, #fff); --tf-bd: var(--border-color-medium, rgba(128,128,128,.25));
+	--tf-mut: var(--text-color-medium, #6b7280); --tf-pri: var(--primary-color, #5e72e4);
+	--tf-ok: #2dce89; --tf-warn: #fb8c00; --tf-hot: #f5365c; max-width: 980px; }
+.tf-grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); margin-bottom: 16px; }
+.tf-card { background: var(--tf-bg); border: 1px solid var(--tf-bd); border-radius: 12px; padding: 18px 20px; box-shadow: 0 1px 3px rgba(0,0,0,.06); }
+.tf-card h3 { margin: 0 0 12px; font-size: 14px; font-weight: 600; color: var(--tf-mut); }
+.tf-big { font-size: 34px; font-weight: 700; line-height: 1.1; }
+.tf-big small { font-size: 16px; font-weight: 500; margin-left: 2px; color: var(--tf-mut); }
+.tf-sub { margin-top: 6px; font-size: 12px; color: var(--tf-mut); }
+.tf-bar { height: 8px; border-radius: 4px; background: var(--tf-bd); margin-top: 12px; overflow: hidden; }
+.tf-bar > i { display: block; height: 100%; border-radius: 4px; background: var(--tf-pri); transition: width .4s; }
+.tf-seg { display: flex; flex-wrap: wrap; gap: 8px; }
+.tf-seg button { cursor: pointer; border: 1px solid var(--tf-bd); background: transparent; color: inherit;
+	border-radius: 8px; padding: 8px 16px; font-size: 14px; transition: all .15s; }
+.tf-seg button:hover:not(:disabled) { border-color: var(--tf-pri); }
+.tf-seg button.on { background: var(--tf-pri); border-color: var(--tf-pri); color: #fff; }
+.tf-seg button:disabled { opacity: .5; cursor: not-allowed; }
+.tf-desc { margin: 12px 0 0; font-size: 13px; color: var(--tf-mut); }
+.tf-slider { display: flex; align-items: center; gap: 14px; margin-top: 16px; }
+.tf-slider input { flex: 1; }
+.tf-slider b { min-width: 56px; text-align: right; font-size: 18px; }
+.tf-legend { display: flex; flex-wrap: wrap; gap: 16px; font-size: 12px; color: var(--tf-mut); margin-top: 8px; }
+.tf-legend b { display: inline-block; width: 12px; height: 3px; border-radius: 2px; margin-right: 6px; vertical-align: middle; }
+.tf-chart svg { width: 100%; height: auto; display: block; }
+.tf-warn { color: var(--tf-hot); font-size: 13px; }
+.tf-edit { display: grid; gap: 4px 28px; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+.tf-edit-row { display: flex; align-items: center; gap: 8px; margin: 4px 0; }
+.tf-edit-row label { flex: 1; font-size: 14px; }
+.tf-num { width: 76px !important; text-align: center; }
+`;
+
 function exec(args) {
-	return fs.exec_direct('/usr/sbin/tr3600-fan', args).then(function(res) {
+	return fs.exec_direct(BIN, args).then(function(res) {
 		if (typeof res === 'string')
 			return res;
 		if (res && res.code)
@@ -15,22 +51,25 @@ function exec(args) {
 }
 
 function parseStatus(output) {
-	const status = {};
+	const s = {};
 	(output || '').trim().split(/\n/).forEach(function(line) {
 		const pos = line.indexOf('=');
 		if (pos > 0)
-			status[line.slice(0, pos)] = line.slice(pos + 1);
+			s[line.slice(0, pos)] = line.slice(pos + 1);
 	});
-	return status;
+	return s;
 }
 
-function temperatureText(value) {
-	const temp = Number(value || 0) / 1000;
-	return temp > 0 ? temp.toFixed(1) + ' °C' : _('Unavailable');
+// "45:45 52:55" -> [[45, 45], [52, 55]]
+function parseCurve(str) {
+	return (str || '').split(/\s+/).filter(Boolean).map(function(p) {
+		const a = p.split(':');
+		return [ Number(a[0]), Number(a[1]) ];
+	});
 }
 
-function policyText(value) {
-	return value === 'user_space' ? _('User-space') : (value || _('Unavailable'));
+function tempColor(c) {
+	return c >= 75 ? 'var(--tf-hot)' : (c >= 58 ? 'var(--tf-warn)' : 'var(--tf-ok)');
 }
 
 return view.extend({
@@ -40,114 +79,298 @@ return view.extend({
 
 	render: function(initial) {
 		const self = this;
-		let dirty = false;
-		let applying = false;
-		let available = false;
-		let applyGeneration = 0;
-		const mode = E('select', { id: 'tr3600-fan-mode' }, [
-			E('option', { value: 'auto' }, _('Automatic thermal control')),
-			E('option', { value: 'manual' }, _('Manual speed'))
+		let st = initial;
+		let busy = false;
+		let dragging = false;
+		let editorDirty = false;
+
+		const step = Number(st.step) || 5;
+		const maxPct = Number(st.max_pct) || 100;
+
+		const el = {
+			temp: E('div', { class: 'tf-big' }),
+			tempSub: E('div', { class: 'tf-sub' }),
+			pct: E('div', { class: 'tf-big' }),
+			pctSub: E('div', { class: 'tf-sub' }),
+			bar: E('i'),
+			pwm: E('div', { class: 'tf-big' }),
+			pwmSub: E('div', { class: 'tf-sub' }),
+			seg: E('div', { class: 'tf-seg' }),
+			desc: E('p', { class: 'tf-desc' }),
+			chart: E('div', { class: 'tf-chart' }),
+			warn: E('p', { class: 'tf-warn' })
+		};
+
+		const modes = [
+			[ 'auto', _('Automatic'), _('Kernel thermal control with a balanced curve. Recommended for daily use.') ],
+			[ 'quiet', _('Quiet'), _('Quieter curve: the fan stays slower until the CPU gets warmer.') ],
+			[ 'custom', _('Custom'), _('Define the temperature and fan speed of every curve point yourself.') ],
+			[ 'manual', _('Manual'), _('Hold a fixed fan speed. Overheating protection still applies.') ]
+		];
+
+		const slider = E('input', { type: 'range', min: '0', max: String(maxPct), step: String(step) });
+		const sliderVal = E('b');
+		const sliderBox = E('div', { class: 'tf-slider' }, [ slider, sliderVal ]);
+
+		const tempInputs = [];
+		const pctInputs = [];
+		const hystInput = E('input', { type: 'number', min: '1', max: '10', step: '1', class: 'tf-num' });
+		const editorMsg = E('p', { class: 'tf-warn' });
+		const saveBtn = E('button', { class: 'on', click: function() { saveCustom(); } }, _('Save curve'));
+		const editorRows = E('div', { class: 'tf-edit' });
+		const editor = E('div', { class: 'tf-card', style: 'margin-bottom:16px' }, [
+			E('h3', {}, _('Custom curve')),
+			editorRows,
+			E('div', { class: 'tf-edit-row', style: 'margin-top:10px' }, [
+				E('label', {}, _('Hysteresis (°C)')), hystInput
+			]),
+			editorMsg,
+			E('div', { class: 'tf-seg', style: 'margin-top:12px' }, [
+				saveBtn,
+				E('button', { click: function() { loadPreset('auto_curve'); } }, _('Load Automatic preset')),
+				E('button', { click: function() { loadPreset('quiet_curve'); } }, _('Load Quiet preset'))
+			])
 		]);
-		const level = E('input', {
-			id: 'tr3600-fan-level', type: 'range', min: '0', max: '3', step: '1'
-		});
-		const levelText = E('span', { class: 'tr3600-fan-level-text' });
-		const temperature = E('span');
-		const policy = E('span');
-		const availability = E('p', { class: 'cbi-section-descr' });
-		const apply = E('button', {
-			class: 'cbi-button cbi-button-apply',
-			click: function() {
-				const args = mode.value === 'manual' ?
-					[ 'set', 'manual', level.value ] : [ 'set', 'auto' ];
-				applying = true;
-				applyGeneration++;
-				updateControls();
-				exec(args).then(function() {
-					return self.load();
-				}).then(function(status) {
-					dirty = false;
-					applying = false;
-					update(status, true);
-					ui.addNotification(null, E('p', _('Fan setting applied.')));
-				}).catch(function(err) {
-					applying = false;
-					updateControls();
-					ui.addNotification(null, E('p', err.message || String(err)), 'error');
-				});
+
+		function customDraft() {
+			return tempInputs.map(function(t, i) { return [ Number(t.value), Number(pctInputs[i].value) ]; });
+		}
+
+		function validateDraft() {
+			const pts = customDraft();
+			const h = Number(hystInput.value);
+			let err = '';
+
+			for (let i = 0; i < pts.length && !err; i++) {
+				const t = pts[i][0], p = pts[i][1];
+				if (!Number.isInteger(t) || t < 30 || t > 99)
+					err = _('Temperatures must be whole numbers between 30 and 99 °C.');
+				else if (i > 0 && t <= pts[i - 1][0])
+					err = _('Temperatures must be strictly ascending.');
+				else if (!Number.isInteger(p) || p < step || p > maxPct || p % step)
+					err = _('Fan speed must be a multiple of %d%% between %d%% and %d%%.').format(step, step, maxPct);
+				else if (i > 0 && p < pts[i - 1][1])
+					err = _('Fan speed must not decrease as temperature rises.');
 			}
-		}, _('Apply'));
-
-		function levelLabel(value) {
-			return [
-				_('Off'), _('Low (about 50%)'), _('Medium (about 75%)'), _('High (100%)')
-			][Number(value)] || value;
+			if (!err && (!Number.isInteger(h) || h < 1 || h > 10))
+				err = _('Hysteresis must be between 1 and 10 °C.');
+			return err;
 		}
 
-		function updateControls() {
-			mode.disabled = !available || applying;
-			level.disabled = !available || applying || mode.value !== 'manual';
-			apply.disabled = !available || applying;
+		function onEdit() {
+			editorDirty = true;
+			render();
 		}
 
-		function update(status, syncControls) {
-			available = status.available === '1';
-			const max = Math.max(0, Number(status.max_level || 3));
-			const current = Math.min(max, Math.max(0, Number(status.level || 0)));
-			if (syncControls) {
-				mode.value = status.mode === 'manual' ? 'manual' : 'auto';
-				level.max = String(max);
-				level.value = String(current);
-				levelText.textContent = levelLabel(current);
+		function buildEditor() {
+			const n = parseCurve(st.custom_curve).length || 6;
+			for (let i = 0; i < n; i++) {
+				const t = E('input', { type: 'number', min: '30', max: '99', step: '1', class: 'tf-num' });
+				const p = E('input', { type: 'number', min: String(step), max: String(maxPct), step: String(step), class: 'tf-num' });
+				t.addEventListener('input', onEdit);
+				p.addEventListener('input', onEdit);
+				tempInputs.push(t);
+				pctInputs.push(p);
+				editorRows.appendChild(E('div', { class: 'tf-edit-row' }, [
+					E('label', {}, _('Point %d').format(i + 1)), t, E('span', {}, '°C →'), p, E('span', {}, '%')
+				]));
 			}
-			updateControls();
-			temperature.textContent = temperatureText(status.temp);
-			policy.textContent = policyText(status.policy);
-			availability.textContent = available ?
-				_('Manual mode uses the kernel user-space thermal policy. At 100 °C the fan is forced to full speed; at 110 °C automatic thermal control is restored.') :
-				_('The PWM fan cooling device was not detected.');
+			hystInput.addEventListener('input', onEdit);
 		}
 
-		mode.addEventListener('change', function() {
-			dirty = true;
-			updateControls();
-		});
-		level.addEventListener('input', function() {
-			dirty = true;
-			levelText.textContent = levelLabel(level.value);
-		});
-
-		update(initial, true);
-		poll.add(function() {
-			const generation = applyGeneration;
-			return self.load().then(function(status) {
-				if (generation !== applyGeneration)
-					return;
-				update(status, !dirty && !applying);
+		function fillEditor(curve, hyst) {
+			curve.forEach(function(pt, i) {
+				if (tempInputs[i]) {
+					tempInputs[i].value = pt[0];
+					pctInputs[i].value = pt[1];
+				}
 			});
-		}, 5);
+			if (hyst)
+				hystInput.value = hyst;
+		}
 
-		return E('div', { class: 'cbi-map' }, [
-			E('h2', {}, _('智能风扇')),
-			E('div', { class: 'cbi-section' }, [
-				E('div', { class: 'cbi-value' }, [
-					E('label', { class: 'cbi-value-title', for: 'tr3600-fan-mode' }, _('Mode')),
-					E('div', { class: 'cbi-value-field' }, mode)
-				]),
-				E('div', { class: 'cbi-value' }, [
-					E('label', { class: 'cbi-value-title', for: 'tr3600-fan-level' }, _('Fan speed')),
-					E('div', { class: 'cbi-value-field' }, [ level, levelText ])
-				]),
-				E('div', { class: 'cbi-value' }, [
-					E('span', { class: 'cbi-value-title' }, _('CPU temperature')),
-					E('div', { class: 'cbi-value-field' }, temperature)
-				]),
-				E('div', { class: 'cbi-value' }, [
-					E('span', { class: 'cbi-value-title' }, _('Thermal policy')),
-					E('div', { class: 'cbi-value-field' }, policy)
-				]),
-				availability,
-				apply
+		function syncEditor() {
+			if (!editorDirty)
+				fillEditor(parseCurve(st.custom_curve), Number(st.custom_hyst) || 3);
+		}
+
+		function loadPreset(key) {
+			fillEditor(parseCurve(st[key]));
+			editorDirty = true;
+			render();
+		}
+
+		function saveCustom() {
+			if (validateDraft())
+				return;
+			const args = [ 'set', 'custom', String(Number(hystInput.value)) ].concat(
+				customDraft().map(function(p) { return p[0] + ':' + p[1]; }));
+			apply(args);
+			editorDirty = false;
+		}
+
+		function apply(args) {
+			if (busy)
+				return;
+			busy = true;
+			render();
+			exec(args).then(function() {
+				return self.load();
+			}).then(function(s) {
+				st = s;
+			}).catch(function(err) {
+				ui.addNotification(null, E('p', err.message || String(err)), 'error');
+			}).then(function() {
+				busy = false;
+				render();
+			});
+		}
+
+		function stepPath(curve, x, y) {
+			let d = 'M' + x(T_MIN) + ' ' + y(0);
+			let prev = 0;
+			curve.forEach(function(pt) {
+				d += ' L' + x(pt[0]) + ' ' + y(prev) + ' L' + x(pt[0]) + ' ' + y(pt[1]);
+				prev = pt[1];
+			});
+			return d + ' L' + x(T_MAX) + ' ' + y(prev);
+		}
+
+		function drawChart() {
+			const W = 640, H = 260, L = 44, R = 14, T = 12, B = 30;
+			const x = function(t) { return (L + (Math.min(T_MAX, Math.max(T_MIN, t)) - T_MIN) / (T_MAX - T_MIN) * (W - L - R)).toFixed(1); };
+			const y = function(p) { return (H - B - p / 100 * (H - T - B)).toFixed(1); };
+			const temp = Number(st.temp) / 1000;
+			const mode = st.mode;
+			let s = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img">';
+
+			for (let p = 0; p <= 100; p += 25)
+				s += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + y(p) + '" y2="' + y(p) + '" stroke="currentColor" opacity=".12"/>' +
+					'<text x="' + (L - 8) + '" y="' + (Number(y(p)) + 4) + '" font-size="11" text-anchor="end" fill="currentColor" opacity=".6">' + p + '%</text>';
+			for (let t = 40; t <= 100; t += 10)
+				s += '<text x="' + x(t) + '" y="' + (H - 10) + '" font-size="11" text-anchor="middle" fill="currentColor" opacity=".6">' + t + '°</text>';
+
+			[
+				[ 'auto', parseCurve(st.auto_curve), '#5e72e4' ],
+				[ 'quiet', parseCurve(st.quiet_curve), '#2dce89' ],
+				[ 'custom', validateDraft() ? [] : customDraft(), '#11cdef' ]
+			].forEach(function(c) {
+				if (!c[1].length)
+					return;
+				const active = mode === c[0];
+				s += '<path d="' + stepPath(c[1], x, y) + '" fill="none" stroke="' + c[2] + '" stroke-width="' + (active ? 3 : 1.5) +
+					'" opacity="' + (active ? 1 : 0.35) + '" stroke-linejoin="round"/>';
+			});
+			if (mode === 'manual') {
+				const py = y(Number(st.manual_pct));
+				s += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + py + '" y2="' + py + '" stroke="#fb8c00" stroke-width="3" stroke-dasharray="6 4"/>';
+			}
+			if (temp > 0) {
+				const lx = x(temp), ly = y(Number(st.pct));
+				s += '<line x1="' + lx + '" x2="' + lx + '" y1="' + T + '" y2="' + (H - B) + '" stroke="#f5365c" stroke-width="1.5" stroke-dasharray="4 3"/>' +
+					'<circle cx="' + lx + '" cy="' + ly + '" r="5" fill="#f5365c"/>';
+			}
+			return s + '</svg>';
+		}
+
+		function render() {
+			const avail = st.available === '1';
+			const temp = Number(st.temp) / 1000;
+			const pct = Number(st.pct) || 0;
+			const pwm = Number(st.pwm) || 0;
+			const rpm = Number(st.rpm);
+
+			el.temp.style.color = tempColor(temp);
+			el.temp.innerHTML = temp > 0 ? temp.toFixed(1) + '<small>°C</small>' : '--';
+			el.tempSub.textContent = _('CPU temperature');
+
+			el.pct.innerHTML = pct + '<small>%</small>';
+			el.pctSub.textContent = pct === 0 ? _('Fan stopped') : _('Target fan speed');
+			el.bar.style.width = pct + '%';
+
+			el.pwm.innerHTML = pwm + '<small> / 255</small>';
+			el.pwmSub.textContent = rpm > 0 ? _('PWM value') + ' · ' + rpm + ' RPM' : _('PWM value');
+
+			el.seg.innerHTML = '';
+			modes.forEach(function(m) {
+				el.seg.appendChild(E('button', {
+					class: st.mode === m[0] ? 'on' : '',
+					disabled: !avail || busy,
+					click: function() {
+						if (st.mode === m[0])
+							return;
+						if (m[0] === 'manual')
+							apply([ 'set', 'manual', String(st.manual_pct) ]);
+						else if (m[0] === 'custom')
+							apply([ 'set', 'custom', String(Number(st.custom_hyst) || 3) ].concat(
+								parseCurve(st.custom_curve).map(function(p) { return p[0] + ':' + p[1]; })));
+						else
+							apply([ 'set', m[0] ]);
+					}
+				}, m[1]));
+			});
+			el.desc.textContent = (modes.filter(function(m) { return m[0] === st.mode; })[0] || modes[0])[2];
+
+			sliderBox.style.display = st.mode === 'manual' ? 'flex' : 'none';
+			slider.disabled = !avail || busy;
+			if (!dragging) {
+				slider.value = st.manual_pct;
+				sliderVal.textContent = st.manual_pct + '%';
+			}
+
+			el.chart.innerHTML = drawChart();
+
+			editor.style.display = st.mode === 'custom' ? '' : 'none';
+			syncEditor();
+			const err = validateDraft();
+			editorMsg.textContent = err;
+			saveBtn.disabled = !avail || busy || !!err;
+
+			el.warn.textContent = avail ? '' : _('The PWM fan cooling device was not detected.');
+		}
+
+		slider.addEventListener('input', function() {
+			dragging = true;
+			sliderVal.textContent = slider.value + '%';
+		});
+		slider.addEventListener('change', function() {
+			dragging = false;
+			apply([ 'set', 'manual', slider.value ]);
+		});
+
+		buildEditor();
+		render();
+		poll.add(function() {
+			if (busy)
+				return;
+			return self.load().then(function(s) {
+				st = s;
+				render();
+			});
+		}, 3);
+
+		return E('div', { class: 'tf' }, [
+			E('style', {}, CSS),
+			E('h2', {}, _('Fan Control')),
+			el.warn,
+			E('div', { class: 'tf-grid' }, [
+				E('div', { class: 'tf-card' }, [ E('h3', {}, _('Temperature')), el.temp, el.tempSub ]),
+				E('div', { class: 'tf-card' }, [ E('h3', {}, _('Fan speed')), el.pct, el.pctSub, E('div', { class: 'tf-bar' }, el.bar) ]),
+				E('div', { class: 'tf-card' }, [ E('h3', {}, _('PWM output')), el.pwm, el.pwmSub ])
+			]),
+			E('div', { class: 'tf-card', style: 'margin-bottom:16px' }, [
+				E('h3', {}, _('Mode')), el.seg, el.desc, sliderBox
+			]),
+			editor,
+			E('div', { class: 'tf-card' }, [
+				E('h3', {}, _('Fan curve')),
+				el.chart,
+				E('div', { class: 'tf-legend' }, [
+					E('span', {}, [ E('b', { style: 'background:#5e72e4' }), _('Automatic') ]),
+					E('span', {}, [ E('b', { style: 'background:#2dce89' }), _('Quiet') ]),
+					E('span', {}, [ E('b', { style: 'background:#11cdef' }), _('Custom') ]),
+					E('span', {}, [ E('b', { style: 'background:#f5365c' }), _('Current') ])
+				])
 			])
 		]);
 	},
