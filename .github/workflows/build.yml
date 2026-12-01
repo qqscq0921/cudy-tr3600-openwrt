@@ -110,6 +110,10 @@ jobs:
           ./scripts/feeds update -a
           ./scripts/feeds install -a
 
+      - name: Apply LuCI patches
+        run: |
+          bash scripts/apply_luci_patches.sh openwrt
+
       - name: Generate and verify .config
         working-directory: openwrt
         run: |
