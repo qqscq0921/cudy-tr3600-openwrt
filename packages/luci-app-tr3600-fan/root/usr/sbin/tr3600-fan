@@ -168,6 +168,8 @@ save_mode() {
 set_auto() {
 	save_mode auto
 	set_policy "$(policy_file)" step_wise || true
+	# step_wise only changes the fan state when a trip is crossed, so seed it from the auto curve.
+	set_pct "$(curve_pct "$(cpu_temp)" "$(cur_pct)" "$AUTO_HYST" "$AUTO_CURVE")" || true
 }
 
 set_quiet() {
