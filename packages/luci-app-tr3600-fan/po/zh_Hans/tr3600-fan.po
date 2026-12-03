@@ -10,6 +10,15 @@ msgstr "温度"
 msgid "CPU temperature"
 msgstr "CPU 温度"
 
+msgid "CPU Temperature"
+msgstr "CPU 温度"
+
+msgid "Temperature history (24h)"
+msgstr "温度历史（24 小时）"
+
+msgid "No data yet - waiting for temperature history"
+msgstr "暂无数据，正在等待温度历史记录"
+
 msgid "Fan speed"
 msgstr "风扇转速"
 

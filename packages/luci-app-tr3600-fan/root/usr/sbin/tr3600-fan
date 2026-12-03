@@ -2,6 +2,8 @@
 
 PATH=/usr/sbin:/usr/bin:/sbin:/bin
 CONFIG=tr3600-fan.main
+HISTORY_FILE=/tmp/tr3600-fan-history.log
+HISTORY_MAX_LINES=1152  # one sample per 90s: 960 lines per 24h, plus 20% headroom
 
 # The fan cooling device has 21 states: state N runs the fan at N * 5 percent.
 # Keep this in sync with cooling-levels in the DTS.
@@ -279,16 +281,45 @@ status() {
 	printf 'restore_auto_temp=%s\n' "$RESTORE_AUTO_TEMP"
 }
 
+log_history() {
+	local temp="$1" pct="$2"
+	local timestamp="$(date +%s)"
+
+	# Format: timestamp temp_mC pct
+	echo "$timestamp $temp $pct" >> "$HISTORY_FILE"
+
+	# Keep only last HISTORY_MAX_LINES (trim old data)
+	if [ -f "$HISTORY_FILE" ]; then
+		local lines="$(wc -l < "$HISTORY_FILE")"
+		if [ "$lines" -gt "$HISTORY_MAX_LINES" ]; then
+			local keep=$((HISTORY_MAX_LINES - 100))
+			tail -n "$keep" "$HISTORY_FILE" > "$HISTORY_FILE.tmp"
+			mv "$HISTORY_FILE.tmp" "$HISTORY_FILE"
+		fi
+	fi
+}
+
+get_history() {
+	local now="$(date +%s)"
+	local cutoff=$((now - 86400))  # 24 hours ago
+
+	[ -f "$HISTORY_FILE" ] || { echo ""; return 0; }
+
+	# Output only last 24 hours
+	awk -v cutoff="$cutoff" '$1 >= cutoff { print $1, $2, $3 }' "$HISTORY_FILE"
+}
+
 daemon_loop() {
-	local mode pct temp
+	local mode pct temp counter=0
 
 	while :; do
 		mode="$(config_mode)"
+		temp="$(cpu_temp)"
+		pct="$(cur_pct)"
+
 		if [ "$mode" = auto ]; then
 			set_policy "$(policy_file)" step_wise || true
 		else
-			temp="$(cpu_temp)"
-
 			if [ "$temp" -ge $((RESTORE_AUTO_TEMP * 1000)) ]; then
 				logger -t tr3600-fan "temperature ${temp}mC, restoring automatic thermal control"
 				set_auto
@@ -296,14 +327,22 @@ daemon_loop() {
 			else
 				set_policy "$(policy_file)" user_space || true
 				case "$mode" in
-				quiet) pct="$(curve_pct "$temp" "$(cur_pct)" "$QUIET_HYST" "$QUIET_CURVE")" ;;
-				custom) pct="$(curve_pct "$temp" "$(cur_pct)" "$(custom_hyst)" "$(custom_curve)")" ;;
+				quiet) pct="$(curve_pct "$temp" "$pct" "$QUIET_HYST" "$QUIET_CURVE")" ;;
+				custom) pct="$(curve_pct "$temp" "$pct" "$(custom_hyst)" "$(custom_curve)")" ;;
 				*) pct="$(manual_pct)" ;;
 				esac
 				[ "$temp" -ge $((FORCE_MAX_TEMP * 1000)) ] && pct="$(max_pct)"
 				set_pct "$pct"
 			fi
 		fi
+
+		# Log history every 90 seconds (every 18th iteration at 5s sleep)
+		counter=$((counter + 1))
+		if [ $((counter % 18)) -eq 0 ]; then
+			log_history "$temp" "$pct"
+			counter=0
+		fi
+
 		sleep 5
 	done
 }
@@ -311,6 +350,9 @@ daemon_loop() {
 case "$1" in
 get)
 	status
+	;;
+history)
+	get_history
 	;;
 set)
 	case "$2" in
@@ -325,7 +367,7 @@ daemon)
 	daemon_loop
 	;;
 *)
-	echo "usage: $0 {get|set auto|set quiet|set custom HYST TEMP:PCT...|set manual PCT|daemon}" >&2
+	echo "usage: $0 {get|history|set auto|set quiet|set custom HYST TEMP:PCT...|set manual PCT|daemon}" >&2
 	exit 1
 	;;
 esac

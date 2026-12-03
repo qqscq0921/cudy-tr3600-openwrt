@@ -12,7 +12,7 @@ const CSS = `
 .tf { --tf-bg: var(--background-color-high, #fff); --tf-bd: var(--border-color-medium, rgba(128,128,128,.25));
 	--tf-mut: var(--text-color-medium, #6b7280); --tf-pri: var(--primary-color, #5e72e4);
 	--tf-ok: #2dce89; --tf-warn: #fb8c00; --tf-hot: #f5365c;
-	width: 100%; max-width: 1440px; margin: 0 auto; padding: 4px 0 16px; }
+	width: 100%; margin: 0 auto; padding: 4px 0 16px; }
 .tf > h2 { margin: 0 0 14px; font-size: 20px; font-weight: 600; }
 .tf-dashboard { display: grid; gap: 10px; grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(330px, 1.45fr); margin-bottom: 12px; }
 .tf-card { background: var(--tf-bg); border: 1px solid var(--tf-bd); border-radius: 8px; padding: 16px 18px; box-shadow: 0 1px 2px rgba(0,0,0,.04); }
@@ -39,6 +39,8 @@ const CSS = `
 .tf-legend b { display: inline-block; width: 12px; height: 3px; border-radius: 2px; margin-right: 6px; vertical-align: middle; }
 .tf-chart { margin-top: 10px; }
 .tf-chart svg { width: 100%; height: auto; display: block; }
+.tf-charts-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+.tf-chart-card { min-height: 320px; }
 .tf-warn { color: var(--tf-hot); font-size: 13px; }
 .tf-editor { margin-bottom: 12px; }
 .tf-editor-head { margin-bottom: 12px; }
@@ -63,6 +65,7 @@ const CSS = `
 .tf-editor-actions .tf-action-quiet { background: #f0fdf4; border-color: #bbf7d0; color: #15803d; }
 @media (max-width: 1200px) { .tf-dashboard { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 1200px) { .tf-edit { column-gap: 36px; } }
+@media (max-width: 1000px) { .tf-charts-row { grid-template-columns: 1fr; } }
 @media (max-width: 820px) { .tf-edit { grid-template-columns: 380px; } }
 @media (max-width: 700px) { .tf-dashboard { grid-template-columns: 1fr; } .tf-edit { grid-template-columns: minmax(0, 1fr); width: 100%; } .tf-edit-row { grid-template-columns: 42px 30px minmax(0, 1fr) 30px minmax(0, 1fr) 26px; } .tf-field .tf-num { width: 64px !important; min-width: 0 !important; } .tf-card { padding: 14px; } }
 `;
@@ -101,12 +104,27 @@ function tempColor(c) {
 
 return view.extend({
 	load: function() {
-		return exec([ 'get' ]).then(parseStatus);
+		return Promise.all([
+			exec([ 'get' ]).then(parseStatus),
+			exec([ 'history' ]).then(function(output) {
+				return (output || '').trim().split(/\n/).filter(Boolean).map(function(line) {
+					const parts = line.trim().split(/\s+/);
+					return {
+						time: Number(parts[0]),
+						temp: Number(parts[1]),
+						pct: Number(parts[2])
+					};
+				});
+			})
+		]).then(function(results) {
+			return { status: results[0], history: results[1] };
+		});
 	},
 
 	render: function(initial) {
 		const self = this;
-		let st = initial;
+		let st = initial.status;
+		let history = initial.history || [];
 		let busy = false;
 		let dragging = false;
 		let editorDirty = false;
@@ -125,6 +143,7 @@ return view.extend({
 			seg: E('div', { class: 'tf-seg' }),
 			desc: E('p', { class: 'tf-desc' }),
 			chart: E('div', { class: 'tf-chart' }),
+			tempHistory: E('div', { class: 'tf-chart' }),
 			warn: E('p', { class: 'tf-warn' })
 		};
 
@@ -300,8 +319,9 @@ return view.extend({
 			render();
 			exec(args).then(function() {
 				return self.load();
-			}).then(function(s) {
-				st = s;
+			}).then(function(data) {
+				st = data.status;
+				history = data.history || [];
 			}).catch(function(err) {
 				ui.addNotification(null, E('p', err.message || String(err)), 'error');
 			}).then(function() {
@@ -321,7 +341,7 @@ return view.extend({
 		}
 
 		function drawChart() {
-			const W = 1040, H = 260, L = 56, R = 18, T = 12, B = 32;
+			const W = 1040, H = 270, L = 84, R = 24, T = 14, B = 44;
 			const x = function(t) { return (L + (Math.min(T_MAX, Math.max(T_MIN, t)) - T_MIN) / (T_MAX - T_MIN) * (W - L - R)).toFixed(1); };
 			const y = function(p) { return (H - B - p / 100 * (H - T - B)).toFixed(1); };
 			const temp = Number(st.temp) / 1000;
@@ -330,9 +350,9 @@ return view.extend({
 
 			for (let p = 0; p <= 100; p += 25)
 				s += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + y(p) + '" y2="' + y(p) + '" stroke="currentColor" opacity=".12"/>' +
-					'<text x="' + (L - 8) + '" y="' + (Number(y(p)) + 4) + '" font-size="11" text-anchor="end" fill="currentColor" opacity=".6">' + p + '%</text>';
+					'<text x="' + (L - 10) + '" y="' + (Number(y(p)) + 6) + '" font-size="18" text-anchor="end" fill="currentColor" opacity=".8">' + p + '%</text>';
 			for (let t = 40; t <= 100; t += 10)
-				s += '<text x="' + x(t) + '" y="' + (H - 10) + '" font-size="11" text-anchor="middle" fill="currentColor" opacity=".6">' + t + '°</text>';
+				s += '<text x="' + x(t) + '" y="' + (H - 12) + '" font-size="18" text-anchor="middle" fill="currentColor" opacity=".8">' + t + '°</text>';
 
 			[
 				[ 'auto', parseCurve(st.auto_curve), '#5e72e4' ],
@@ -354,6 +374,72 @@ return view.extend({
 				s += '<line x1="' + lx + '" x2="' + lx + '" y1="' + T + '" y2="' + (H - B) + '" stroke="#f5365c" stroke-width="1.5" stroke-dasharray="4 3"/>' +
 					'<circle cx="' + lx + '" cy="' + ly + '" r="5" fill="#f5365c"/>';
 			}
+			return s + '</svg>';
+		}
+
+		function drawTempHistory() {
+			if (!history || !history.length)
+				return '<svg viewBox="0 0 1040 270" role="img"><text x="520" y="135" font-size="18" text-anchor="middle" fill="currentColor" opacity=".5">' +
+					_('No data yet - waiting for temperature history') + '</text></svg>';
+
+			const W = 1040, H = 270, L = 84, R = 36, T = 14, B = 44;
+			const now = Date.now() / 1000;
+			const start = now - 86400;  // 24 hours ago
+
+			// Find temp range
+			let minTemp = Infinity, maxTemp = -Infinity;
+			history.forEach(function(d) {
+				const t = d.temp / 1000;
+				if (t < minTemp) minTemp = t;
+				if (t > maxTemp) maxTemp = t;
+			});
+
+			// Add padding to range
+			const range = maxTemp - minTemp;
+			minTemp = Math.floor(Math.max(30, minTemp - range * 0.1));
+			maxTemp = Math.ceil(Math.min(100, maxTemp + range * 0.1));
+			if (maxTemp - minTemp < 10) {
+				minTemp = Math.max(30, minTemp - 5);
+				maxTemp = Math.min(100, maxTemp + 5);
+			}
+
+			const x = function(ts) { return (L + (ts - start) / 86400 * (W - L - R)).toFixed(1); };
+			const y = function(temp) { return (H - B - (temp - minTemp) / (maxTemp - minTemp) * (H - T - B)).toFixed(1); };
+
+			let s = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img">';
+
+			// Grid and labels - temperature
+			for (let t = minTemp; t <= maxTemp; t += 10) {
+				s += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + y(t) + '" y2="' + y(t) + '" stroke="currentColor" opacity=".12"/>' +
+					'<text x="' + (L - 10) + '" y="' + (Number(y(t)) + 6) + '" font-size="18" text-anchor="end" fill="currentColor" opacity=".8">' + t + '°C</text>';
+			}
+
+			// Grid and labels - time (every 4 hours)
+			for (let h = 0; h <= 24; h += 4) {
+				const ts = start + h * 3600;
+				const timeLabel = h === 0 ? '24h' : h === 24 ? _('Now') : (24 - h) + 'h';
+				s += '<text x="' + x(ts) + '" y="' + (H - 12) + '" font-size="18" text-anchor="middle" fill="currentColor" opacity=".8">' + timeLabel + '</text>';
+			}
+
+			// Draw temperature line
+			let path = '';
+			history.forEach(function(d, i) {
+				const px = x(d.time);
+				const py = y(d.temp / 1000);
+				path += (i === 0 ? 'M' : ' L') + px + ' ' + py;
+			});
+
+			if (path) {
+				s += '<path d="' + path + '" fill="none" stroke="#f97316" stroke-width="2" stroke-linejoin="round"/>';
+
+				// Draw dots on data points (sample every 20 to avoid clutter)
+				history.forEach(function(d, i) {
+					if (i % 20 === 0 || i === history.length - 1) {
+						s += '<circle cx="' + x(d.time) + '" cy="' + y(d.temp / 1000) + '" r="2.5" fill="#f97316"/>';
+					}
+				});
+			}
+
 			return s + '</svg>';
 		}
 
@@ -408,6 +494,7 @@ return view.extend({
 			}
 
 			el.chart.innerHTML = drawChart();
+			el.tempHistory.innerHTML = drawTempHistory();
 
 			editor.style.display = st.mode === 'custom' ? '' : 'none';
 			syncEditor();
@@ -432,8 +519,9 @@ return view.extend({
 		poll.add(function() {
 			if (busy)
 				return;
-			return self.load().then(function(s) {
-				st = s;
+			return self.load().then(function(data) {
+				st = data.status;
+				history = data.history || [];
 				render();
 			});
 		}, 3);
@@ -451,14 +539,23 @@ return view.extend({
 				])
 			]),
 			editor,
-			E('div', { class: 'tf-card' }, [
-				E('h3', {}, _('Fan curve')),
-				el.chart,
-				E('div', { class: 'tf-legend' }, [
-					E('span', {}, [ E('b', { style: 'background:#5e72e4' }), _('Automatic') ]),
-					E('span', {}, [ E('b', { style: 'background:#2dce89' }), _('Quiet') ]),
-					E('span', {}, [ E('b', { style: 'background:#11cdef' }), _('Custom') ]),
-					E('span', {}, [ E('b', { style: 'background:#f5365c' }), _('Current') ])
+			E('div', { class: 'tf-charts-row' }, [
+				E('div', { class: 'tf-card tf-chart-card' }, [
+					E('h3', {}, _('Fan curve')),
+					el.chart,
+					E('div', { class: 'tf-legend' }, [
+						E('span', {}, [ E('b', { style: 'background:#5e72e4' }), _('Automatic') ]),
+						E('span', {}, [ E('b', { style: 'background:#2dce89' }), _('Quiet') ]),
+						E('span', {}, [ E('b', { style: 'background:#11cdef' }), _('Custom') ]),
+						E('span', {}, [ E('b', { style: 'background:#f5365c' }), _('Current') ])
+					])
+				]),
+				E('div', { class: 'tf-card tf-chart-card' }, [
+					E('h3', {}, _('Temperature history (24h)')),
+					el.tempHistory,
+					E('div', { class: 'tf-legend' }, [
+						E('span', {}, [ E('b', { style: 'background:#f97316' }), _('CPU Temperature') ])
+					])
 				])
 			])
 		]);
