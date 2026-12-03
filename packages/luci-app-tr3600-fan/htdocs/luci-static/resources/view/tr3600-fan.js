@@ -127,6 +127,7 @@ return view.extend({
 		let history = initial.history || [];
 		let busy = false;
 		let dragging = false;
+		let pendingPct = null;
 		let editorDirty = false;
 
 		const step = Number(st.step) || 5;
@@ -326,6 +327,7 @@ return view.extend({
 				ui.addNotification(null, E('p', err.message || String(err)), 'error');
 			}).then(function() {
 				busy = false;
+				pendingPct = null;
 				render();
 			});
 		}
@@ -479,18 +481,19 @@ return view.extend({
 					}
 				};
 
-				// Boolean HTML attributes disable controls whenever they are present.
-				if (!avail || busy)
+				// Clicks during an in-flight request are ignored by apply(); only disable when no fan exists, to avoid flicker.
+				if (!avail)
 					attrs.disabled = true;
 				el.seg.appendChild(E('button', attrs, m[1]));
 			});
 			el.desc.textContent = (modes.filter(function(m) { return m[0] === st.mode; })[0] || modes[0])[2];
 
 			sliderBox.style.display = st.mode === 'manual' ? 'flex' : 'none';
-			slider.disabled = !avail || busy;
+			slider.disabled = !avail;
 			if (!dragging) {
-				slider.value = st.manual_pct;
-				sliderVal.textContent = st.manual_pct + '%';
+				const shown = pendingPct !== null ? pendingPct : st.manual_pct;
+				slider.value = shown;
+				sliderVal.textContent = shown + '%';
 			}
 
 			el.chart.innerHTML = drawChart();
@@ -511,6 +514,7 @@ return view.extend({
 		});
 		slider.addEventListener('change', function() {
 			dragging = false;
+			pendingPct = Number(slider.value);
 			apply([ 'set', 'manual', slider.value ]);
 		});
 
