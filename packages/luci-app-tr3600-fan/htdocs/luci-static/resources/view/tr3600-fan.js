@@ -398,12 +398,15 @@ return view.extend({
 
 			// Add padding to range
 			const range = maxTemp - minTemp;
-			minTemp = Math.floor(Math.max(30, minTemp - range * 0.1));
-			maxTemp = Math.ceil(Math.min(100, maxTemp + range * 0.1));
+			minTemp = Math.max(30, minTemp - range * 0.1);
+			maxTemp = Math.min(100, maxTemp + range * 0.1);
 			if (maxTemp - minTemp < 10) {
 				minTemp = Math.max(30, minTemp - 5);
 				maxTemp = Math.min(100, maxTemp + 5);
 			}
+			// Align to the 5 degree grid so every grid line has a round label.
+			minTemp = Math.floor(minTemp / 5) * 5;
+			maxTemp = Math.min(100, Math.ceil(maxTemp / 5) * 5);
 
 			const x = function(ts) { return (L + (ts - start) / 86400 * (W - L - R)).toFixed(1); };
 			const y = function(temp) { return (H - B - (temp - minTemp) / (maxTemp - minTemp) * (H - T - B)).toFixed(1); };
@@ -411,7 +414,7 @@ return view.extend({
 			let s = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img">';
 
 			// Grid and labels - temperature
-			for (let t = minTemp; t <= maxTemp; t += 10) {
+			for (let t = minTemp; t <= maxTemp; t += 5) {
 				s += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + y(t) + '" y2="' + y(t) + '" stroke="currentColor" opacity=".12"/>' +
 					'<text x="' + (L - 10) + '" y="' + (Number(y(t)) + 6) + '" font-size="18" text-anchor="end" fill="currentColor" opacity=".8">' + t + '°C</text>';
 			}
