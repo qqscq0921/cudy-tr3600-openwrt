@@ -14,15 +14,13 @@ const CSS = `
 	--tf-ok: #2dce89; --tf-warn: #fb8c00; --tf-hot: #f5365c;
 	width: 100%; margin: 0 auto; padding: 4px 0 16px; }
 .tf > h2 { margin: 0 0 14px; font-size: 20px; font-weight: 600; }
-.tf-dashboard { display: grid; gap: 12px; grid-template-columns: repeat(4, minmax(0, 1fr)); margin-bottom: 12px; }
+.tf-dashboard { display: grid; gap: 12px; grid-template-columns: 1.35fr .7fr .7fr 1.2fr 1.1fr; margin-bottom: 12px; }
 .tf-card { background: var(--tf-bg); border: 1px solid var(--tf-bd); border-radius: 8px; padding: 16px 18px; box-shadow: 0 1px 2px rgba(0,0,0,.04); }
 .tf-card h3 { margin: 0 !important; padding: 0 !important; border: 0 !important; font-size: 13px; font-weight: 600; line-height: 1.4; color: var(--tf-mut); }
 .tf-stat { min-height: 88px; display: flex; flex-direction: column; justify-content: space-between; }
 .tf-big { font-size: 30px; font-weight: 700; line-height: 1.05; }
 .tf-big small { font-size: 16px; font-weight: 500; margin-left: 2px; color: var(--tf-mut); }
 .tf-sub { font-size: 12px; color: var(--tf-mut); }
-.tf-bar { height: 6px; border-radius: 3px; background: var(--tf-bd); margin-top: 6px; overflow: hidden; }
-.tf-bar > i { display: block; height: 100%; border-radius: 4px; background: var(--tf-pri); transition: width .4s; }
 .tf-mode-panel { min-height: 88px; display: flex; flex-direction: column; gap: 8px; justify-content: space-between; }
 .tf-mode { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .tf-seg { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -63,6 +61,42 @@ const CSS = `
 .tf-editor-actions .tf-action-add { background: #ecfdf5; border-color: #86efac; color: #15803d; }
 .tf-editor-actions .tf-action-auto { background: #eff6ff; border-color: #bfdbfe; color: #1d4ed8; }
 .tf-editor-actions .tf-action-quiet { background: #f0fdf4; border-color: #bbf7d0; color: #15803d; }
+.tf-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.tf-range button { padding: 3px 10px !important; font-size: 12px !important; }
+.tf-legend span.tf-toggle { cursor: pointer; user-select: none; }
+.tf-legend span.tf-toggle.off { opacity: .4; text-decoration: line-through; }
+.tf-hist-wrap { position: relative; }
+.tf-guide { position: absolute; top: 0; bottom: 0; width: 1px; background: currentColor; opacity: .35; pointer-events: none; display: none; }
+.tf-tip { position: absolute; z-index: 5; pointer-events: none; display: none; background: rgba(30,32,40,.92); color: #fff; border-radius: 6px; padding: 8px 10px; font-size: 12px; line-height: 1.6; white-space: nowrap; box-shadow: 0 2px 8px rgba(0,0,0,.25); }
+.tf-tip i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; }
+.tf-sched { margin-bottom: 0; }
+.tf-sched .tf-sched-note { margin-bottom: 8px; }
+.tf-sched-row input[type=time] { width: 96px !important; }
+.tf-temps { display: grid; grid-template-columns: 1.5fr 1fr 1fr 1fr; align-items: center; text-align: center; gap: 6px; margin-top: 6px; }
+.tf-temps span { display: flex; flex-direction: column; align-items: center; gap: 4px; line-height: 1.25; }
+.tf-temps { cursor: default; position: relative; }
+.tf-ico { position: relative; display: block; width: 22px; height: 22px; color: var(--tf-mut); }
+.tf-ico sup { position: absolute; right: -9px; top: -4px; font-size: 11px; font-weight: 700; font-style: normal; }
+.tf-temps .tf-cpu .tf-ico { width: 26px; height: 26px; }
+.tf-temps b { font-size: 21px; font-weight: 700; }
+.tf-temps .tf-cpu small { font-size: 15px; }
+.tf-temps .tf-cpu b { font-size: 32px; line-height: 1.05; }
+.tf-sched { display: flex; flex-direction: column; }
+.tf-sched > div { flex: 1; display: flex; flex-direction: column; justify-content: space-between; gap: 8px; }
+.tf-sched-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 7px 8px; border: 1px solid var(--tf-bd); border-radius: 6px; margin-bottom: 8px; }
+.tf-sched-row input[type=time] { height: 32px; width: 108px !important; min-width: 0; }
+.tf-sched-row select { height: 32px; width: auto !important; min-width: 96px !important; padding: 0 28px 0 10px !important; }
+#modal_overlay > .modal { position: fixed !important; top: 50% !important; left: 50% !important; right: auto !important; bottom: auto !important; transform: translate(-50%, -50%) !important; margin: 0 !important; max-height: 90vh; overflow: auto; width: min(560px, calc(100vw - 32px)); max-width: none; }
+.tf-sched-row .tf-num { width: 64px !important; }
+.tf-sched-row .tf-point-remove { margin-left: 6px; }
+.tf-sched-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+.tf-center { gap: 8px; }
+.tf-sched-head label { white-space: nowrap; display: flex; align-items: center; gap: 6px; font-size: 13px; }
+.tf-sched-foot { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.tf-sched-foot .tf-action-save { background: #2563eb; border-color: #2563eb; color: #fff; }
+.tf-sched-foot .tf-action-add { background: #ecfdf5; border-color: #86efac; color: #15803d; }
+.tf-sched-note { font-size: 12px; color: var(--tf-mut); margin: 0 0 8px; }
+.tf-sched-on { color: #1d4ed8; }
 @media (max-width: 1200px) { .tf-dashboard { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 1200px) { .tf-edit { column-gap: 36px; } }
 @media (max-width: 1000px) { .tf-charts-row { grid-template-columns: 1fr; } }
@@ -102,21 +136,43 @@ function tempColor(c) {
 	return c >= 75 ? 'var(--tf-hot)' : (c >= 58 ? 'var(--tf-warn)' : 'var(--tf-ok)');
 }
 
+const RANGES = [ [ 3600, '1h' ], [ 21600, '6h' ], [ 86400, '24h' ] ];
+
+function storedRange() {
+	const v = Number(window.localStorage.getItem('tr3600-fan.range'));
+	return RANGES.some(function(r) { return r[0] === v; }) ? v : 86400;
+}
+
+function storedHidden() {
+	try {
+		return JSON.parse(window.localStorage.getItem('tr3600-fan.hidden') || '[]') || [];
+	} catch (e) {
+		return [];
+	}
+}
+
+function loadStatus() {
+	return exec([ 'get' ]).then(parseStatus);
+}
+
+// Rows: "epoch cpu_mC pct wifi0_mC wifi1_mC eth_mC", "-" marks a missing sensor.
+function loadHistory(range) {
+	return exec([ 'history', String(range), '360' ]).then(function(output) {
+		const mc = function(v) {
+			const n = Number(v);
+			return v === undefined || v === '-' || !isFinite(n) || n < 0 ? null : n / 1000;
+		};
+		return (output || '').trim().split(/\n/).filter(Boolean).map(function(line) {
+			const p = line.trim().split(/\s+/);
+			return { time: Number(p[0]), temp: mc(p[1]), pct: isFinite(Number(p[2])) ? Number(p[2]) : null,
+				wifi0: mc(p[3]), wifi1: mc(p[4]), eth: mc(p[5]) };
+		});
+	});
+}
+
 return view.extend({
 	load: function() {
-		return Promise.all([
-			exec([ 'get' ]).then(parseStatus),
-			exec([ 'history' ]).then(function(output) {
-				return (output || '').trim().split(/\n/).filter(Boolean).map(function(line) {
-					const parts = line.trim().split(/\s+/);
-					return {
-						time: Number(parts[0]),
-						temp: Number(parts[1]),
-						pct: Number(parts[2])
-					};
-				});
-			})
-		]).then(function(results) {
+		return Promise.all([ loadStatus(), loadHistory(storedRange()) ]).then(function(results) {
 			return { status: results[0], history: results[1] };
 		});
 	},
@@ -129,22 +185,32 @@ return view.extend({
 		let dragging = false;
 		let pendingPct = null;
 		let editorDirty = false;
-
+		let histRange = storedRange();
+		let hidden = storedHidden();
+		let histGeom = null;
+		let histTick = 0;
+		let curveGeom = null;
 		const step = Number(st.step) || 5;
 		const maxPct = Number(st.max_pct) || 100;
 
 		const el = {
-			temp: E('div', { class: 'tf-big' }),
-			tempSub: E('div', { class: 'tf-sub' }),
+			tempSub: E('div', { class: 'tf-temps' }),
+			tempNodes: {},
 			pct: E('div', { class: 'tf-big' }),
 			pctSub: E('div', { class: 'tf-sub' }),
-			bar: E('i'),
 			pwm: E('div', { class: 'tf-big' }),
 			pwmSub: E('div', { class: 'tf-sub' }),
 			seg: E('div', { class: 'tf-seg' }),
 			desc: E('p', { class: 'tf-desc' }),
 			chart: E('div', { class: 'tf-chart' }),
+			cGuide: E('div', { class: 'tf-guide' }),
+			cTip: E('div', { class: 'tf-tip' }),
 			tempHistory: E('div', { class: 'tf-chart' }),
+			guide: E('div', { class: 'tf-guide' }),
+			tip: E('div', { class: 'tf-tip' }),
+			rangeSeg: E('div', { class: 'tf-seg tf-range' }),
+			histLegend: E('div', { class: 'tf-legend' }),
+			schedBox: E('div'),
 			warn: E('p', { class: 'tf-warn' })
 		};
 
@@ -323,6 +389,7 @@ return view.extend({
 			}).then(function(data) {
 				st = data.status;
 				history = data.history || [];
+				histTick = 0;
 			}).catch(function(err) {
 				ui.addNotification(null, E('p', err.message || String(err)), 'error');
 			}).then(function() {
@@ -344,6 +411,7 @@ return view.extend({
 
 		function drawChart() {
 			const W = 1040, H = 270, L = 84, R = 24, T = 14, B = 44;
+			curveGeom = { W: W, L: L, R: R };
 			const x = function(t) { return (L + (Math.min(T_MAX, Math.max(T_MIN, t)) - T_MIN) / (T_MAX - T_MIN) * (W - L - R)).toFixed(1); };
 			const y = function(p) { return (H - B - p / 100 * (H - T - B)).toFixed(1); };
 			const temp = Number(st.temp) / 1000;
@@ -379,27 +447,59 @@ return view.extend({
 			return s + '</svg>';
 		}
 
+		const SERIES = [
+			{ key: 'temp', name: _('CPU Temperature'), color: '#f97316', unit: '°C' },
+			{ key: 'wifi0', name: _('Wi-Fi 1'), color: '#8b5cf6', unit: '°C' },
+			{ key: 'wifi1', name: _('Wi-Fi 2'), color: '#06b6d4', unit: '°C' },
+			{ key: 'eth', name: _('Ethernet PHY'), color: '#10b981', unit: '°C' },
+			{ key: 'pct', name: _('Fan speed'), color: '#5e72e4', unit: '%', dash: '6 4' }
+		];
+
+		function visible(key) {
+			return hidden.indexOf(key) < 0;
+		}
+
+		function fmtAgo(sec) {
+			return sec % 3600 === 0 ? (sec / 3600) + 'h' : Math.round(sec / 60) + 'm';
+		}
+
+		function fmtClock(ts) {
+			const d = new Date(ts * 1000);
+			const p = function(n) { return (n < 10 ? '0' : '') + n; };
+			return (histRange > 86400 ? (d.getMonth() + 1) + '/' + d.getDate() + ' ' : '') + p(d.getHours()) + ':' + p(d.getMinutes());
+		}
+
 		function drawTempHistory() {
+			histGeom = null;
 			if (!history || !history.length)
 				return '<svg viewBox="0 0 1040 270" role="img"><text x="520" y="135" font-size="18" text-anchor="middle" fill="currentColor" opacity=".5">' +
 					_('No data yet - waiting for temperature history') + '</text></svg>';
 
-			const W = 1040, H = 270, L = 84, R = 36, T = 14, B = 44;
-			const now = Date.now() / 1000;
-			const start = now - 86400;  // 24 hours ago
+			const W = 1040, H = 270, L = 84, R = 70, T = 14, B = 44;
+			const end = Date.now() / 1000;
+			const start = end - histRange;
+			const gap = Math.max(300, histRange / 360 * 4);
 
-			// Find temp range
 			let minTemp = Infinity, maxTemp = -Infinity;
-			history.forEach(function(d) {
-				const t = d.temp / 1000;
-				if (t < minTemp) minTemp = t;
-				if (t > maxTemp) maxTemp = t;
+			SERIES.forEach(function(sr) {
+				if (sr.key === 'pct' || !visible(sr.key))
+					return;
+				history.forEach(function(d) {
+					const v = d[sr.key];
+					if (v === null)
+						return;
+					if (v < minTemp) minTemp = v;
+					if (v > maxTemp) maxTemp = v;
+				});
 			});
+			if (minTemp === Infinity) {
+				minTemp = 40;
+				maxTemp = 60;
+			}
 
-			// Add padding to range
-			const range = maxTemp - minTemp;
-			minTemp = Math.max(30, minTemp - range * 0.1);
-			maxTemp = Math.min(100, maxTemp + range * 0.1);
+			const pad = (maxTemp - minTemp) * 0.1;
+			minTemp = Math.max(30, minTemp - pad);
+			maxTemp = Math.min(100, maxTemp + pad);
 			if (maxTemp - minTemp < 10) {
 				minTemp = Math.max(30, minTemp - 5);
 				maxTemp = Math.min(100, maxTemp + 5);
@@ -407,45 +507,306 @@ return view.extend({
 			// Align to the 5 degree grid so every grid line has a round label.
 			minTemp = Math.floor(minTemp / 5) * 5;
 			maxTemp = Math.min(100, Math.ceil(maxTemp / 5) * 5);
+			if (maxTemp <= minTemp)
+				maxTemp = minTemp + 5;
 
-			const x = function(ts) { return (L + (ts - start) / 86400 * (W - L - R)).toFixed(1); };
+			const x = function(ts) { return (L + (ts - start) / histRange * (W - L - R)).toFixed(1); };
 			const y = function(temp) { return (H - B - (temp - minTemp) / (maxTemp - minTemp) * (H - T - B)).toFixed(1); };
+			const yf = function(p) { return (H - B - p / 100 * (H - T - B)).toFixed(1); };
 
 			let s = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img">';
+			const txt = '" font-size="18" fill="currentColor" opacity=".8">';
 
-			// Grid and labels - temperature
 			for (let t = minTemp; t <= maxTemp; t += 5) {
 				s += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + y(t) + '" y2="' + y(t) + '" stroke="currentColor" opacity=".12"/>' +
-					'<text x="' + (L - 10) + '" y="' + (Number(y(t)) + 6) + '" font-size="18" text-anchor="end" fill="currentColor" opacity=".8">' + t + '°C</text>';
+					'<text x="' + (L - 10) + '" y="' + (Number(y(t)) + 6) + '" text-anchor="end' + txt + t + '°C</text>';
 			}
 
-			// Grid and labels - time (every 4 hours)
-			for (let h = 0; h <= 24; h += 4) {
-				const ts = start + h * 3600;
-				const timeLabel = h === 0 ? '24h' : h === 24 ? _('Now') : (24 - h) + 'h';
-				s += '<text x="' + x(ts) + '" y="' + (H - 12) + '" font-size="18" text-anchor="middle" fill="currentColor" opacity=".8">' + timeLabel + '</text>';
+			if (visible('pct')) {
+				for (let p = 0; p <= 100; p += 25)
+					s += '<text x="' + (W - R + 8) + '" y="' + (Number(yf(p)) + 6) + '" text-anchor="start" font-size="18" fill="#5e72e4" opacity=".9">' + p + '%</text>';
 			}
 
-			// Draw temperature line
-			let path = '';
-			history.forEach(function(d, i) {
-				const px = x(d.time);
-				const py = y(d.temp / 1000);
-				path += (i === 0 ? 'M' : ' L') + px + ' ' + py;
+			for (let i = 0; i <= 6; i++) {
+				const label = i === 6 ? _('Now') : fmtAgo(Math.round(histRange * (6 - i) / 6));
+				s += '<text x="' + x(start + histRange * i / 6) + '" y="' + (H - 12) + '" text-anchor="middle' + txt + label + '</text>';
+			}
+
+			SERIES.forEach(function(sr) {
+				if (!visible(sr.key))
+					return;
+				const yy = sr.key === 'pct' ? yf : y;
+				let path = '', prev = null, count = 0;
+				history.forEach(function(d) {
+					const v = d[sr.key];
+					if (v === null) {
+						prev = null;
+						return;
+					}
+					path += (prev === null || d.time - prev > gap ? 'M' : 'L') + x(d.time) + ' ' + yy(v) + ' ';
+					prev = d.time;
+					count++;
+				});
+				if (count)
+					s += '<path d="' + path + '" fill="none" stroke="' + sr.color + '" stroke-width="' + (sr.key === 'temp' ? 2.5 : 2) + '" stroke-linejoin="round"' +
+						(sr.dash ? ' stroke-dasharray="' + sr.dash + '"' : '') + (sr.key === 'pct' ? ' opacity=".85"' : '') + '/>';
 			});
 
-			if (path) {
-				s += '<path d="' + path + '" fill="none" stroke="#f97316" stroke-width="2" stroke-linejoin="round"/>';
+			histGeom = { W: W, L: L, R: R, start: start };
+			return s + '</svg>';
+		}
 
-				// Draw dots on data points (sample every 20 to avoid clutter)
-				history.forEach(function(d, i) {
-					if (i % 20 === 0 || i === history.length - 1) {
-						s += '<circle cx="' + x(d.time) + '" cy="' + y(d.temp / 1000) + '" r="2.5" fill="#f97316"/>';
+		function drawHistLegend() {
+			el.histLegend.innerHTML = '';
+			SERIES.forEach(function(sr) {
+				el.histLegend.appendChild(E('span', {
+					class: 'tf-toggle' + (visible(sr.key) ? '' : ' off'),
+					click: function() {
+						hidden = visible(sr.key) ? hidden.concat([ sr.key ]) : hidden.filter(function(k) { return k !== sr.key; });
+						window.localStorage.setItem('tr3600-fan.hidden', JSON.stringify(hidden));
+						drawHistLegend();
+						el.tempHistory.innerHTML = drawTempHistory();
 					}
-				});
+				}, [ E('b', { style: 'background:' + sr.color }), sr.name ]));
+			});
+		}
+
+		function drawRangeSeg() {
+			el.rangeSeg.innerHTML = '';
+			RANGES.forEach(function(r) {
+				el.rangeSeg.appendChild(E('button', {
+					type: 'button',
+					class: histRange === r[0] ? 'on' : '',
+					click: function() { setRange(r[0]); }
+				}, r[1]));
+			});
+		}
+
+		function setRange(sec) {
+			if (sec === histRange)
+				return;
+			histRange = sec;
+			window.localStorage.setItem('tr3600-fan.range', String(sec));
+			drawRangeSeg();
+			loadHistory(sec).then(function(h) {
+				if (sec !== histRange)
+					return;
+				history = h;
+				histTick = 0;
+				el.tempHistory.innerHTML = drawTempHistory();
+			}).catch(function() {});
+		}
+
+		function pctAt(curve, t) {
+			let v = 0;
+			curve.forEach(function(pt) { if (t >= pt[0]) v = pt[1]; });
+			return v;
+		}
+
+		function hideCurveTip() {
+			el.cGuide.style.display = 'none';
+			el.cTip.style.display = 'none';
+		}
+
+		function onCurveHover(ev) {
+			const svg = el.chart.firstChild;
+			if (!curveGeom || !svg)
+				return hideCurveTip();
+			const rect = svg.getBoundingClientRect();
+			const wrap = el.curveWrap.getBoundingClientRect();
+			const g = curveGeom;
+			const vx = (ev.clientX - rect.left) / rect.width * g.W;
+			if (vx < g.L || vx > g.W - g.R)
+				return hideCurveTip();
+
+			const t = Math.round(T_MIN + (vx - g.L) / (g.W - g.L - g.R) * (T_MAX - T_MIN));
+			const px = (g.L + (t - T_MIN) / (T_MAX - T_MIN) * (g.W - g.L - g.R)) / g.W * rect.width + (rect.left - wrap.left);
+			el.cGuide.style.left = px + 'px';
+			el.cGuide.style.top = (rect.top - wrap.top) + 'px';
+			el.cGuide.style.bottom = 'auto';
+			el.cGuide.style.height = rect.height + 'px';
+			el.cGuide.style.display = 'block';
+
+			el.cTip.innerHTML = '';
+			el.cTip.appendChild(E('div', {}, [ E('b', {}, t + '\u00b0C') ]));
+			[
+				[ 'auto', _('Automatic'), parseCurve(st.auto_curve), '#5e72e4' ],
+				[ 'quiet', _('Quiet'), parseCurve(st.quiet_curve), '#2dce89' ],
+				[ 'custom', _('Custom'), validateDraft() ? [] : customDraft(), '#11cdef' ]
+			].forEach(function(c) {
+				if (!c[2].length)
+					return;
+				const row = E('div', {}, [ E('i', { style: 'background:' + c[3] }), c[1] + ': ' + pctAt(c[2], t) + '%' ]);
+				if (st.mode === c[0])
+					row.style.fontWeight = '700';
+				el.cTip.appendChild(row);
+			});
+			if (st.mode === 'manual')
+				el.cTip.appendChild(E('div', { style: 'font-weight:700' }, [ E('i', { style: 'background:#fb8c00' }), _('Manual') + ': ' + st.manual_pct + '%' ]));
+			el.cTip.style.display = 'block';
+			const tipW = el.cTip.offsetWidth;
+			const left = px + 14 + tipW > wrap.width ? px - 14 - tipW : px + 14;
+			el.cTip.style.left = Math.max(0, left) + 'px';
+			el.cTip.style.top = Math.max(0, ev.clientY - wrap.top - el.cTip.offsetHeight / 2) + 'px';
+		}
+
+		function hideTip() {
+			el.guide.style.display = 'none';
+			el.tip.style.display = 'none';
+		}
+
+		function onHover(ev) {
+			const svg = el.tempHistory.firstChild;
+			if (!histGeom || !history.length || !svg)
+				return hideTip();
+
+			const rect = svg.getBoundingClientRect();
+			const wrap = el.histWrap.getBoundingClientRect();
+			const vx = (ev.clientX - rect.left) / rect.width * histGeom.W;
+			const plotW = histGeom.W - histGeom.L - histGeom.R;
+			if (vx < histGeom.L || vx > histGeom.W - histGeom.R)
+				return hideTip();
+
+			const ts = histGeom.start + (vx - histGeom.L) / plotW * histRange;
+			let best = history[0];
+			history.forEach(function(d) {
+				if (Math.abs(d.time - ts) < Math.abs(best.time - ts))
+					best = d;
+			});
+			// Ignore the empty part of the chart (no sample close by).
+			if (Math.abs(best.time - ts) > Math.max(300, histRange / 360 * 4))
+				return hideTip();
+
+			const px = (histGeom.L + (best.time - histGeom.start) / histRange * plotW) / histGeom.W * rect.width + (rect.left - wrap.left);
+			el.guide.style.left = px + 'px';
+			el.guide.style.top = (rect.top - wrap.top) + 'px';
+			el.guide.style.bottom = 'auto';
+			el.guide.style.height = rect.height + 'px';
+			el.guide.style.display = 'block';
+
+			el.tip.innerHTML = '';
+			el.tip.appendChild(E('div', {}, [ E('b', {}, fmtClock(best.time)) ]));
+			SERIES.forEach(function(sr) {
+				if (!visible(sr.key) || best[sr.key] === null)
+					return;
+				const v = sr.unit === '%' ? best[sr.key] : best[sr.key].toFixed(1);
+				el.tip.appendChild(E('div', {}, [ E('i', { style: 'background:' + sr.color }), sr.name + ': ' + v + sr.unit ]));
+			});
+			el.tip.style.display = 'block';
+			const tipW = el.tip.offsetWidth;
+			const left = px + 14 + tipW > wrap.width ? px - 14 - tipW : px + 14;
+			el.tip.style.left = Math.max(0, left) + 'px';
+			el.tip.style.top = Math.max(0, ev.clientY - wrap.top - el.tip.offsetHeight / 2) + 'px';
+		}
+
+
+		function parseRules(str) {
+			return (str || '').split(/\s+/).filter(Boolean).map(function(r) {
+				const m = /^(\d\d:\d\d)-(\d\d:\d\d)=([a-z]+)(?::(\d+))?$/.exec(r);
+				return m ? { s: m[1], e: m[2], mode: m[3], pct: m[4] !== undefined ? Number(m[4]) : 0 } : null;
+			}).filter(Boolean);
+		}
+
+		function ruleArg(r) {
+			return r.s + '-' + r.e + '=' + r.mode + (r.mode === 'manual' ? ':' + r.pct : '');
+		}
+
+		function modeName(key) {
+			return (modes.filter(function(m) { return m[0] === key; })[0] || modes[0])[1];
+		}
+
+		function renderSched() {
+			const on = st.schedule_enabled === '1';
+			const rules = parseRules(st.schedule_rules);
+			let status = (on ? _('Enabled') : _('Disabled')) + ' · ' + _('%d rule(s)').format(rules.length);
+			if (st.schedule_active === '1')
+				status += ' · ' + _('Schedule active: currently running in %s mode.').format(modeName(st.effective_mode));
+
+			el.schedBox.innerHTML = '';
+			el.schedBox.appendChild(E('div', { class: 'tf-mode' }, [
+				E('h3', {}, _('Schedule')),
+				E('div', { class: 'tf-seg' }, [
+					E('button', { type: 'button', click: function() { openSchedEditor(); } }, _('Edit rules')),
+					E('button', { type: 'button', class: on ? 'on' : '', click: function() {
+						apply([ 'set', 'schedule', on ? '0' : '1' ].concat(rules.map(ruleArg)));
+					} }, on ? _('Disable schedule') : _('Enable schedule'))
+				])
+			]));
+			el.schedBox.appendChild(E('p', { class: 'tf-desc' }, status));
+		}
+
+		function openSchedEditor() {
+			const max = Number(st.schedule_max_rules) || 4;
+			const draft = parseRules(st.schedule_rules);
+			const rowsBox = E('div');
+			const msg = E('p', { class: 'tf-warn' });
+			const add = E('button', { type: 'button', class: 'tf-action-add' }, _('Add rule'));
+			const save = E('button', { type: 'button', class: 'tf-action-save' }, _('Save schedule'));
+
+			function refresh() {
+				const err = (function() {
+					for (let i = 0; i < draft.length; i++) {
+						const r = draft[i];
+						if (!r.s || !r.e)
+							return _('Please fill in every start and end time.');
+						if (r.s === r.e)
+							return _('Start and end time must differ.');
+						if (r.mode === 'manual' && (!isFinite(r.pct) || r.pct < 0 || r.pct > maxPct || r.pct % step !== 0))
+							return _('Manual fan speed must be a multiple of %d%% up to %d%%.').format(step, maxPct);
+					}
+					return '';
+				})();
+				msg.textContent = err;
+				save.disabled = !!err;
+				add.disabled = draft.length >= max;
 			}
 
-			return s + '</svg>';
+			function build() {
+				rowsBox.innerHTML = '';
+				draft.forEach(function(r, i) {
+					const pctIn = E('input', { type: 'number', class: 'tf-num', min: '0', max: String(maxPct), step: String(step), value: String(r.pct),
+						input: function() { r.pct = Number(this.value); refresh(); } });
+					const unit = E('span', { class: 'tf-unit' }, '%');
+					pctIn.style.visibility = unit.style.visibility = r.mode === 'manual' ? '' : 'hidden';
+					const sel = E('select', { change: function() {
+						r.mode = this.value;
+						pctIn.style.visibility = unit.style.visibility = r.mode === 'manual' ? '' : 'hidden';
+						refresh();
+					} }, modes.map(function(m) { return E('option', { value: m[0] }, m[1]); }));
+					sel.value = r.mode;
+
+					rowsBox.appendChild(E('div', { class: 'tf-sched-row' }, [
+						E('input', { type: 'time', value: r.s, input: function() { r.s = this.value; refresh(); } }),
+						E('span', { class: 'tf-unit' }, '→'),
+						E('input', { type: 'time', value: r.e, input: function() { r.e = this.value; refresh(); } }),
+						sel, pctIn, unit,
+						E('button', { type: 'button', class: 'tf-point-remove', title: _('Remove'), click: function() {
+							draft.splice(i, 1);
+							build();
+						} }, '×')
+					]));
+				});
+				refresh();
+			}
+
+			add.addEventListener('click', function() {
+				draft.push({ s: '22:00', e: '07:00', mode: 'quiet', pct: 0 });
+				build();
+			});
+			save.addEventListener('click', function() {
+				ui.hideModal();
+				apply([ 'set', 'schedule', st.schedule_enabled === '1' ? '1' : '0' ].concat(draft.map(ruleArg)));
+			});
+
+			build();
+			ui.showModal(_('Schedule'), [ E('div', { class: 'tf' }, [
+				E('p', { class: 'tf-sched-note' },
+					_('Within a time window the rule overrides the selected mode; outside every window the selected mode applies. The first matching rule wins.')),
+				rowsBox, msg,
+				E('div', { class: 'tf-sched-foot' }, [ add, save,
+					E('button', { type: 'button', click: function() { ui.hideModal(); } }, _('Cancel')),
+					E('span', { class: 'tf-unit' }, _('Router time') + ': ' + (st.time_now || '--:--')) ])
+			]) ]);
 		}
 
 		function render() {
@@ -455,13 +816,36 @@ return view.extend({
 			const pwm = Number(st.pwm) || 0;
 			const rpm = Number(st.rpm);
 
-			el.temp.style.color = tempColor(temp);
-			el.temp.innerHTML = temp > 0 ? temp.toFixed(1) + '<small>°C</small>' : '--';
-			el.tempSub.textContent = _('CPU temperature');
+			const svg = function(body) {
+				return '<svg viewBox="0 0 24 24" width="100%" height="100%" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + body + '</svg>';
+			};
+			const wifi = '<path d="M2 9a15 15 0 0 1 20 0"/><path d="M5.5 12.5a10 10 0 0 1 13 0"/><path d="M9 16a5 5 0 0 1 6 0"/><circle cx="12" cy="19.5" r="1" fill="currentColor"/>';
+			const ICONS = {
+				temp: svg('<rect x="6" y="6" width="12" height="12" rx="2"/><rect x="9.5" y="9.5" width="5" height="5"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/>'),
+				temp_eth: svg('<path d="M4 6h16v9h-3v3H7v-3H4z"/><path d="M8 6v4M12 6v4M16 6v4"/>'),
+				temp_wifi0: svg(wifi),
+				temp_wifi1: svg(wifi)
+			};
+			[ [ 'temp', _('CPU'), 1 ], [ 'temp_eth', _('Ethernet') ], [ 'temp_wifi0', 'Wi-Fi 1', 0, '1' ], [ 'temp_wifi1', 'Wi-Fi 2', 0, '2' ] ].forEach(function(x) {
+				const v = Number(st[x[0]]) / 1000;
+				if (st[x[0]] === undefined || !(v > 0))
+					return;
+				let n = el.tempNodes[x[0]];
+				if (!n) {
+					const ic = E('i', { class: 'tf-ico' });
+					ic.innerHTML = ICONS[x[0]] + (x[3] ? '<sup>' + x[3] + '</sup>' : '');
+					n = el.tempNodes[x[0]] = { b: E('b'), span: null };
+					n.span = E('span', { class: x[2] ? 'tf-cpu' : '' }, [ ic, n.b ]);
+				}
+				n.b.style.color = tempColor(v);
+				n.b.textContent = (x[2] ? v.toFixed(1) : v.toFixed(0)) + '\u00b0C';
+				n.span.title = x[1] + ' ' + v.toFixed(1) + '\u00b0C';
+				if (n.span.parentNode !== el.tempSub)
+					el.tempSub.appendChild(n.span);
+			});
 
 			el.pct.innerHTML = pct + '<small>%</small>';
 			el.pctSub.textContent = pct === 0 ? _('Fan stopped') : _('Target fan speed');
-			el.bar.style.width = pct + '%';
 
 			el.pwm.innerHTML = pwm + '<small> / 255</small>';
 			el.pwmSub.textContent = rpm > 0 ? _('PWM value') + ' · ' + rpm + ' RPM' : _('PWM value');
@@ -490,6 +874,7 @@ return view.extend({
 				el.seg.appendChild(E('button', attrs, m[1]));
 			});
 			el.desc.textContent = (modes.filter(function(m) { return m[0] === st.mode; })[0] || modes[0])[2];
+			renderSched();
 
 			sliderBox.style.display = st.mode === 'manual' ? 'flex' : 'none';
 			slider.disabled = !avail;
@@ -521,14 +906,28 @@ return view.extend({
 			apply([ 'set', 'manual', slider.value ]);
 		});
 
+		el.curveWrap = E('div', { class: 'tf-hist-wrap' }, [ el.chart, el.cGuide, el.cTip ]);
+		el.curveWrap.addEventListener('mousemove', onCurveHover);
+		el.curveWrap.addEventListener('mouseleave', hideCurveTip);
+		el.histWrap = E('div', { class: 'tf-hist-wrap' }, [ el.tempHistory, el.guide, el.tip ]);
+		el.histWrap.addEventListener('mousemove', onHover);
+		el.histWrap.addEventListener('mouseleave', hideTip);
+		drawRangeSeg();
+		drawHistLegend();
 		buildEditor();
 		render();
 		poll.add(function() {
 			if (busy)
 				return;
-			return self.load().then(function(data) {
-				st = data.status;
-				history = data.history || [];
+			// History only changes every 30s, so reload it every 10th status poll.
+			histTick++;
+			const reloadHist = histTick >= 10;
+			return Promise.all([ loadStatus(), reloadHist ? loadHistory(histRange) : Promise.resolve(null) ]).then(function(res) {
+				st = res[0];
+				if (res[1]) {
+					history = res[1];
+					histTick = 0;
+				}
 				render();
 			});
 		}, 3);
@@ -538,18 +937,19 @@ return view.extend({
 			E('h2', {}, _('Fan Control')),
 			el.warn,
 			E('div', { class: 'tf-dashboard' }, [
-				E('div', { class: 'tf-card tf-stat' }, [ E('h3', {}, _('Temperature')), el.temp, el.tempSub ]),
-				E('div', { class: 'tf-card tf-stat' }, [ E('h3', {}, _('Fan speed')), el.pct, el.pctSub, E('div', { class: 'tf-bar' }, el.bar) ]),
-				E('div', { class: 'tf-card tf-stat' }, [ E('h3', {}, _('PWM output')), el.pwm, el.pwmSub ]),
+				E('div', { class: 'tf-card tf-stat' }, [ E('h3', {}, _('Current temperature')), el.tempSub ]),
+				E('div', { class: 'tf-card tf-stat tf-center' }, [ E('h3', {}, _('Fan speed')), el.pct, el.pctSub ]),
+				E('div', { class: 'tf-card tf-stat tf-center' }, [ E('h3', {}, _('PWM output')), el.pwm, el.pwmSub ]),
 				E('div', { class: 'tf-card tf-mode-panel' }, [
 					E('div', { class: 'tf-mode' }, [ E('h3', {}, _('Mode')), el.seg ]), el.desc, sliderBox
-				])
+				]),
+				E('div', { class: 'tf-card tf-sched' }, [ el.schedBox ])
 			]),
 			editor,
 			E('div', { class: 'tf-charts-row' }, [
 				E('div', { class: 'tf-card tf-chart-card' }, [
 					E('h3', {}, _('Fan curve')),
-					el.chart,
+					el.curveWrap,
 					E('div', { class: 'tf-legend' }, [
 						E('span', {}, [ E('b', { style: 'background:#5e72e4' }), _('Automatic') ]),
 						E('span', {}, [ E('b', { style: 'background:#2dce89' }), _('Quiet') ]),
@@ -558,11 +958,9 @@ return view.extend({
 					])
 				]),
 				E('div', { class: 'tf-card tf-chart-card' }, [
-					E('h3', {}, _('Temperature history (24h)')),
-					el.tempHistory,
-					E('div', { class: 'tf-legend' }, [
-						E('span', {}, [ E('b', { style: 'background:#f97316' }), _('CPU Temperature') ])
-					])
+					E('div', { class: 'tf-head' }, [ E('h3', {}, _('Temperature history')), el.rangeSeg ]),
+					el.histWrap,
+					el.histLegend
 				])
 			])
 		]);

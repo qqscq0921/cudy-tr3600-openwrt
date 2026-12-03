@@ -117,3 +117,75 @@ msgstr "风扇控制命令执行失败"
 
 msgid "The PWM fan cooling device was not detected."
 msgstr "未检测到 PWM 风扇冷却设备。"
+
+msgid "Temperature history"
+msgstr "温度历史"
+
+msgid "Now"
+msgstr "现在"
+
+msgid "Wi-Fi 1"
+msgstr "Wi-Fi 1"
+
+msgid "Wi-Fi 2"
+msgstr "Wi-Fi 2"
+
+msgid "Ethernet PHY"
+msgstr "网口 PHY"
+
+msgid "Remove"
+msgstr "删除"
+
+msgid "Schedule"
+msgstr "定时计划"
+
+msgid "Enable schedule"
+msgstr "启用定时计划"
+
+msgid "Within a time window the rule overrides the selected mode; outside every window the selected mode applies. The first matching rule wins."
+msgstr "处于时间段内时，规则会覆盖当前所选模式；不在任何时间段内时使用所选模式。多条规则按顺序匹配，先匹配者生效。"
+
+msgid "Add rule"
+msgstr "添加规则"
+
+msgid "Save schedule"
+msgstr "保存计划"
+
+msgid "Router time"
+msgstr "路由器时间"
+
+msgid "Please fill in every start and end time."
+msgstr "请填写每条规则的开始和结束时间。"
+
+msgid "Start and end time must differ."
+msgstr "开始和结束时间不能相同。"
+
+msgid "Manual fan speed must be a multiple of %d%% up to %d%%."
+msgstr "手动风速必须是 %d%% 的整数倍，且不超过 %d%%。"
+
+msgid "Schedule active: currently running in %s mode."
+msgstr "定时计划生效中：当前按「%s」模式运行。"
+
+msgid "Edit rules"
+msgstr "编辑规则"
+
+msgid "Disable schedule"
+msgstr "停用定时计划"
+
+msgid "Enabled"
+msgstr "已启用"
+
+msgid "Disabled"
+msgstr "未启用"
+
+msgid "%d rule(s)"
+msgstr "%d 条规则"
+
+msgid "Cancel"
+msgstr "取消"
+
+msgid "Current temperature"
+msgstr "当前温度"
+
+msgid "Ethernet"
+msgstr "网口"

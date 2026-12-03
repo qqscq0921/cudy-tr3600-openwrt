@@ -3,7 +3,10 @@
 PATH=/usr/sbin:/usr/bin:/sbin:/bin
 CONFIG=tr3600-fan.main
 HISTORY_FILE=/tmp/tr3600-fan-history.log
-HISTORY_MAX_LINES=1152  # one sample per 90s: 960 lines per 24h, plus 20% headroom
+# One sample per 30s: 2880 lines per 24h, plus 20% headroom. Line format: "epoch cpu_mC pct wifi0_mC wifi1_mC eth_mC", "-" when a sensor is missing.
+HISTORY_MAX_LINES=3456
+HISTORY_TRIM_LINES=300
+MAX_SCHEDULE_RULES=4
 
 # The fan cooling device has 21 states: state N runs the fan at N * 5 percent.
 # Keep this in sync with cooling-levels in the DTS.
@@ -107,6 +110,22 @@ cpu_temp() {
 
 	zone="$(thermal_zone)"
 	num "$([ -n "$zone" ] && read_file "$zone/temp")" 0
+}
+
+# Temperature (mC) of the hwmon device whose name matches the glob in $1, or -1 when absent.
+hwmon_temp() {
+	local h
+
+	for h in /sys/class/hwmon/hwmon*; do
+		case "$(read_file "$h/name")" in
+		$1)
+			[ -r "$h/temp1_input" ] || continue
+			num "$(read_file "$h/temp1_input")" -1
+			return 0
+			;;
+		esac
+	done
+	echo -1
 }
 
 cur_pct() {
@@ -229,6 +248,114 @@ set_custom() {
 	set_policy "$(policy_file)" user_space || true
 }
 
+to_min() {
+	local h="${1%%:*}" m="${1##*:}"
+
+	h="${h#0}"
+	m="${m#0}"
+	echo $((${h:-0} * 60 + ${m:-0}))
+}
+
+valid_time() {
+	local h
+
+	case "$1" in
+	[0-2][0-9]:[0-5][0-9]) ;;
+	*) return 1 ;;
+	esac
+	h="${1%%:*}"
+	h="${h#0}"
+	[ "${h:-0}" -le 23 ]
+}
+
+# Rules are "HH:MM-HH:MM=mode[:pct]"; the first rule that contains the current time wins.
+set_schedule() {
+	local enabled="$1" rule range spec mode pct rules=""
+
+	shift
+	case "$enabled" in
+	0|1) ;;
+	*) echo "enabled flag must be 0 or 1" >&2; return 1 ;;
+	esac
+	[ "$#" -le "$MAX_SCHEDULE_RULES" ] || { echo "at most $MAX_SCHEDULE_RULES rules" >&2; return 1; }
+
+	for rule in "$@"; do
+		range="${rule%%=*}"
+		spec="${rule#*=}"
+		[ "$range" != "$rule" ] || { echo "invalid rule $rule" >&2; return 1; }
+		valid_time "${range%-*}" && valid_time "${range#*-}" || { echo "invalid time in $rule" >&2; return 1; }
+		[ "${range%-*}" != "${range#*-}" ] || { echo "start and end must differ in $rule" >&2; return 1; }
+
+		mode="${spec%%:*}"
+		pct=""
+		case "$spec" in
+		*:*) pct="${spec#*:}" ;;
+		esac
+		case "$mode" in
+		auto|quiet|custom)
+			[ -z "$pct" ] && [ "$spec" = "$mode" ] || { echo "invalid rule $rule" >&2; return 1; }
+			;;
+		manual)
+			case "$pct" in
+			''|*[!0-9]*) echo "manual rule needs a percentage: $rule" >&2; return 1 ;;
+			esac
+			[ $((pct % STEP)) -eq 0 ] && [ "$pct" -le "$(max_pct)" ] ||
+				{ echo "percentage must be a multiple of $STEP up to $(max_pct)" >&2; return 1; }
+			;;
+		*) echo "invalid mode in $rule" >&2; return 1 ;;
+		esac
+		rules="$rules $rule"
+	done
+
+	uci set "$CONFIG.schedule_enabled=$enabled"
+	if [ -n "$rules" ]; then
+		uci set "$CONFIG.schedule_rules=${rules# }"
+	else
+		uci -q delete "$CONFIG.schedule_rules"
+	fi
+	uci commit tr3600-fan
+}
+
+# Prints "mode pct" of the rule matching the current time; fails when the schedule is off or nothing matches.
+schedule_match() {
+	local rule range spec now s e
+
+	[ "$(uci -q get "$CONFIG.schedule_enabled")" = 1 ] || return 1
+	now="$(to_min "$(date +%H:%M)")"
+	for rule in $(uci -q get "$CONFIG.schedule_rules"); do
+		range="${rule%%=*}"
+		spec="${rule#*=}"
+		s="$(to_min "${range%-*}")"
+		e="$(to_min "${range#*-}")"
+		if [ "$s" -lt "$e" ]; then
+			[ "$now" -ge "$s" ] && [ "$now" -lt "$e" ] || continue
+		else
+			[ "$now" -ge "$s" ] || [ "$now" -lt "$e" ] || continue
+		fi
+		case "$spec" in
+		*:*) echo "${spec%%:*} ${spec#*:}" ;;
+		*) echo "$spec " ;;
+		esac
+		return 0
+	done
+	return 1
+}
+
+# Sets EFF_MODE, EFF_PCT and EFF_SCHED from the saved mode and the active schedule rule.
+resolve_mode() {
+	local match
+
+	EFF_MODE="$(config_mode)"
+	EFF_PCT="$(manual_pct)"
+	EFF_SCHED=0
+	match="$(schedule_match)" || return 0
+	EFF_MODE="${match%% *}"
+	EFF_SCHED=1
+	if [ -n "${match#* }" ]; then
+		EFF_PCT="${match#* }"
+	fi
+}
+
 # Percentage for a temperature (mC) on a "tempC:percent" curve, with hysteresis (C) relative to the current percentage.
 curve_pct() {
 	local temp="$1" cur="$2" hyst="$3" curve="$4"
@@ -268,6 +395,9 @@ status() {
 	printf 'max_pct=%s\n' "$(max_pct)"
 	printf 'step=%s\n' "$STEP"
 	printf 'temp=%s\n' "$(cpu_temp)"
+	printf 'temp_wifi0=%s\n' "$(hwmon_temp 'mt7996_phy0.0')"
+	printf 'temp_wifi1=%s\n' "$(hwmon_temp 'mt7996_phy0.1')"
+	printf 'temp_eth=%s\n' "$(hwmon_temp 'mdio_bus*')"
 	printf 'pwm=%s\n' "$pwm"
 	printf 'rpm=%s\n' "$(num "$rpm" -1)"
 	printf 'policy=%s\n' "$policy"
@@ -279,46 +409,90 @@ status() {
 	printf 'custom_hyst=%s\n' "$(custom_hyst)"
 	printf 'force_max_temp=%s\n' "$FORCE_MAX_TEMP"
 	printf 'restore_auto_temp=%s\n' "$RESTORE_AUTO_TEMP"
+	resolve_mode
+	printf 'effective_mode=%s\n' "$EFF_MODE"
+	printf 'schedule_active=%s\n' "$EFF_SCHED"
+	printf 'schedule_enabled=%s\n' "$(num "$(uci -q get "$CONFIG.schedule_enabled")" 0)"
+	printf 'schedule_rules=%s\n' "$(uci -q get "$CONFIG.schedule_rules")"
+	printf 'schedule_max_rules=%s\n' "$MAX_SCHEDULE_RULES"
+	printf 'time_now=%s\n' "$(date +%H:%M)"
 }
 
 log_history() {
 	local temp="$1" pct="$2"
 	local timestamp="$(date +%s)"
+	local wifi0 wifi1 eth
 
-	# Format: timestamp temp_mC pct
-	echo "$timestamp $temp $pct" >> "$HISTORY_FILE"
+	wifi0="$(hwmon_temp 'mt7996_phy0.0')"
+	wifi1="$(hwmon_temp 'mt7996_phy0.1')"
+	eth="$(hwmon_temp 'mdio_bus*')"
+	[ "$wifi0" -ge 0 ] || wifi0=-
+	[ "$wifi1" -ge 0 ] || wifi1=-
+	[ "$eth" -ge 0 ] || eth=-
 
-	# Keep only last HISTORY_MAX_LINES (trim old data)
+	echo "$timestamp $temp $pct $wifi0 $wifi1 $eth" >> "$HISTORY_FILE"
+
+	# Trim old data once the file grows past the limit.
 	if [ -f "$HISTORY_FILE" ]; then
 		local lines="$(wc -l < "$HISTORY_FILE")"
 		if [ "$lines" -gt "$HISTORY_MAX_LINES" ]; then
-			local keep=$((HISTORY_MAX_LINES - 100))
-			tail -n "$keep" "$HISTORY_FILE" > "$HISTORY_FILE.tmp"
+			tail -n $((HISTORY_MAX_LINES - HISTORY_TRIM_LINES)) "$HISTORY_FILE" > "$HISTORY_FILE.tmp"
 			mv "$HISTORY_FILE.tmp" "$HISTORY_FILE"
 		fi
 	fi
 }
 
+# get_history [SECONDS] [MAX_POINTS]: samples of the last SECONDS, averaged into at most MAX_POINTS rows.
 get_history() {
-	local now="$(date +%s)"
-	local cutoff=$((now - 86400))  # 24 hours ago
+	local range="$(num "$1" 86400)" maxpts="$(num "$2" 360)"
+	local cutoff
 
-	[ -f "$HISTORY_FILE" ] || { echo ""; return 0; }
+	[ "$range" -gt 0 ] || range=86400
+	[ "$maxpts" -gt 0 ] || maxpts=360
+	cutoff=$(($(date +%s) - range))
 
-	# Output only last 24 hours
-	awk -v cutoff="$cutoff" '$1 >= cutoff { print $1, $2, $3 }' "$HISTORY_FILE"
+	[ -f "$HISTORY_FILE" ] || return 0
+
+	awk -v cutoff="$cutoff" -v maxpts="$maxpts" '
+	$1 >= cutoff {
+		n++
+		for (j = 1; j <= 6; j++)
+			v[n, j] = ($j == "" ? "-" : $j)
+	}
+	END {
+		stride = int((n + maxpts - 1) / maxpts)
+		for (i = 1; i <= n; i += stride) {
+			out = v[i, 1]
+			for (j = 2; j <= 6; j++) {
+				sum = 0
+				cnt = 0
+				for (k = i; k < i + stride && k <= n; k++)
+					if (v[k, j] != "-") {
+						sum += v[k, j]
+						cnt++
+					}
+				out = out " " (cnt ? sprintf("%d", sum / cnt) : "-")
+			}
+			print out
+		}
+	}' "$HISTORY_FILE"
 }
 
 daemon_loop() {
-	local mode pct temp counter=0
+	local mode pct temp counter=0 last_mode=""
 
 	while :; do
-		mode="$(config_mode)"
+		resolve_mode
+		mode="$EFF_MODE"
 		temp="$(cpu_temp)"
 		pct="$(cur_pct)"
 
 		if [ "$mode" = auto ]; then
 			set_policy "$(policy_file)" step_wise || true
+			# step_wise only moves the fan when a trip is crossed, so seed it when entering auto from another mode.
+			if [ -n "$last_mode" ] && [ "$last_mode" != auto ]; then
+				set_pct "$(curve_pct "$temp" "$pct" "$AUTO_HYST" "$AUTO_CURVE")" || true
+			fi
 		else
 			if [ "$temp" -ge $((RESTORE_AUTO_TEMP * 1000)) ]; then
 				logger -t tr3600-fan "temperature ${temp}mC, restoring automatic thermal control"
@@ -329,17 +503,18 @@ daemon_loop() {
 				case "$mode" in
 				quiet) pct="$(curve_pct "$temp" "$pct" "$QUIET_HYST" "$QUIET_CURVE")" ;;
 				custom) pct="$(curve_pct "$temp" "$pct" "$(custom_hyst)" "$(custom_curve)")" ;;
-				*) pct="$(manual_pct)" ;;
+				*) pct="$EFF_PCT" ;;
 				esac
 				[ "$temp" -ge $((FORCE_MAX_TEMP * 1000)) ] && pct="$(max_pct)"
 				set_pct "$pct"
 			fi
 		fi
+		last_mode="$mode"
 
-		# Log history every 90 seconds (every 18th iteration at 5s sleep)
+		# One history sample every 30 seconds (6 iterations of 5s).
 		counter=$((counter + 1))
-		if [ $((counter % 18)) -eq 0 ]; then
-			log_history "$temp" "$pct"
+		if [ "$counter" -ge 6 ]; then
+			log_history "$temp" "$(cur_pct)"
 			counter=0
 		fi
 
@@ -352,7 +527,7 @@ get)
 	status
 	;;
 history)
-	get_history
+	get_history "$2" "$3"
 	;;
 set)
 	case "$2" in
@@ -360,6 +535,7 @@ set)
 	quiet) set_quiet ;;
 	custom) shift 2; set_custom "$@" ;;
 	manual) set_manual "$3" ;;
+	schedule) shift 2; set_schedule "$@" ;;
 	*) echo "usage: $0 set {auto|quiet|custom HYST TEMP:PCT...|manual PCT}" >&2; exit 1 ;;
 	esac
 	;;
