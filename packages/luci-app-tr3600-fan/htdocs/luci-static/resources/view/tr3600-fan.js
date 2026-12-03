@@ -14,9 +14,9 @@ const CSS = `
 	--tf-ok: #2dce89; --tf-warn: #fb8c00; --tf-hot: #f5365c;
 	width: 100%; margin: 0 auto; padding: 4px 0 16px; }
 .tf > h2 { margin: 0 0 14px; font-size: 20px; font-weight: 600; }
-.tf-dashboard { display: grid; gap: 10px; grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(330px, 1.45fr); margin-bottom: 12px; }
+.tf-dashboard { display: grid; gap: 12px; grid-template-columns: repeat(4, minmax(0, 1fr)); margin-bottom: 12px; }
 .tf-card { background: var(--tf-bg); border: 1px solid var(--tf-bd); border-radius: 8px; padding: 16px 18px; box-shadow: 0 1px 2px rgba(0,0,0,.04); }
-.tf-card h3 { margin: 0; font-size: 13px; font-weight: 600; color: var(--tf-mut); }
+.tf-card h3 { margin: 0 !important; padding: 0 !important; border: 0 !important; font-size: 13px; font-weight: 600; line-height: 1.4; color: var(--tf-mut); }
 .tf-stat { min-height: 88px; display: flex; flex-direction: column; justify-content: space-between; }
 .tf-big { font-size: 30px; font-weight: 700; line-height: 1.05; }
 .tf-big small { font-size: 16px; font-weight: 500; margin-left: 2px; color: var(--tf-mut); }
