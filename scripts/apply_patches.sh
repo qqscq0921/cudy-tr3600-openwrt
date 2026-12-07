@@ -119,4 +119,11 @@ mkdir -p files
 cp -a "$REPO_ROOT/files/." files/
 chmod +x files/etc/uci-defaults/*
 
+echo "Fixing ddns-go version string (upstream package uses main.Version, source uses main.version)..."
+DDNS_GO_MK="package/ddns-go/Makefile"
+if [ -f "$DDNS_GO_MK" ]; then
+  sed -i 's/main\.Version=/main.version=/' "$DDNS_GO_MK"
+  grep -q 'main\.version=' "$DDNS_GO_MK"
+fi
+
 echo "All patches applied and verified cleanly."
