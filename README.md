@@ -52,6 +52,19 @@
 | 流量分载 | 软件 / 硬件 flow offloading **均关闭**，使 `nftables` 与透明代理检查 100% 的数据包 |
 | 风扇 | 自动温控（`auto`） |
 
+## Tailscale 首次配置
+
+固件不预置 Tailscale 的网络与防火墙配置，刷机后需要按以下步骤配置（`full` 镜像内置，`standard` 需先安装 `tailscale` 与 `luci-app-tailscale-community`）：
+
+1. **防止覆盖系统 DNS**：Tailscale 默认 `--accept-dns=true`，会改写 `/etc/resolv.conf`。登录后在 LuCI 的 Tailscale 页面勾选“禁用 MagicDNS”并保存，或在 SSH 执行：
+   ```sh
+   tailscale set --accept-dns=false
+   ```
+   该选项保存在 `/etc/tailscale/tailscaled.state` 中，刷机会被清除；`/etc/config/tailscale` 里的 `disable_magic_dns` 仅用于页面显示，不会自动生效。
+2. **配置接口与防火墙**（子网路由必需）：在 Tailscale 页面点击“Auto Configure Firewall”按钮，会自动创建 `tailscale` 接口与防火墙区域、lan ↔ tailscale 双向转发，并启用 IP 动态伪装与 MSS 钳制，无需手动配置。
+3. **子网路由**：在 Tailscale 页面填写通告路由（如 `192.168.10.0/24`），并到 Tailscale 管理后台批准该路由。
+4. **重启 Tailscale**：以上配置完成后执行 `/etc/init.d/tailscale restart`，否则子网路由可能不通。
+
 ## 风扇控制
 
 `luci-app-tr3600-fan` 在“系统 → 风扇控制”提供卡片式仪表盘：实时温度 / 转速 / PWM 与 RPM、模式切换、转速滑块、曲线图，点击即时生效。转速按 **5% 一档**（0–100%，共 21 档）。
