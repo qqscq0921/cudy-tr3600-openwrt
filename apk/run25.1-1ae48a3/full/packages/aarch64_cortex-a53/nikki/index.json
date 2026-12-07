@@ -1,0 +1,10 @@
+{
+  "version": 2,
+  "architecture": "aarch64_cortex-a53",
+  "packages": {
+    "luci-app-nikki": "1.26.2-r1",
+    "luci-i18n-nikki-zh-cn": "26.316.03163~aaf46bf",
+    "mihomo-meta": "1.19.34",
+    "nikki": "2026.10.10-r1"
+  }
+}
